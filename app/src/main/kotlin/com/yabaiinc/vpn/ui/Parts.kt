@@ -1,0 +1,232 @@
+package com.yabaiinc.vpn.ui
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.yabaiinc.vpn.finding.BLOCKED
+import com.yabaiinc.vpn.finding.COUNTRY
+import com.yabaiinc.vpn.finding.ERROR
+import com.yabaiinc.vpn.finding.FULL
+import com.yabaiinc.vpn.finding.Found
+import com.yabaiinc.vpn.finding.ORIGINALS
+import com.yabaiinc.vpn.finding.Service
+import com.yabaiinc.vpn.finding.Services
+import com.yabaiinc.vpn.finding.UNCONFIRMED
+import com.yabaiinc.vpn.finding.WRONG_COUNTRY
+
+// -- buttons ----------------------------------------------------------------
+
+/** CHOOSE is the one most important button, STRONG one of several, and QUIET hardly looks like one. */
+enum class Kind { CHOOSE, STRONG, PLAIN, DANGER, QUIET }
+
+@Composable
+fun Push(text: String, kind: Kind, modifier: Modifier = Modifier, enabled: Boolean = true, about: String = "", before: @Composable (RowScope.() -> Unit)? = null, onClick: () -> Unit) {
+    val c = LocalColors.current
+    val back = when {
+        kind == Kind.QUIET -> Color.Transparent
+        !enabled -> c.raised
+        kind == Kind.CHOOSE -> YELLOW
+        kind == Kind.STRONG -> c.strong
+        else -> c.surface
+    }
+    val shade = when {
+        !enabled -> c.muted
+        kind == Kind.CHOOSE -> NIGHT
+        kind == Kind.STRONG -> Color.White
+        kind == Kind.DANGER -> c.bad
+        kind == Kind.QUIET -> c.accent
+        else -> c.text
+    }
+    val edge = when (kind) { Kind.PLAIN -> c.edge; Kind.DANGER -> if (enabled) c.bad else c.line; else -> null }
+    Surface(onClick, modifier.semantics { role = Role.Button; if (about.isNotEmpty()) contentDescription = about }, enabled, SQUARE,
+        back, shade, border = edge?.let { BorderStroke(1.dp, it) }) {
+        Row(Modifier.defaultMinSize(minHeight = 48.dp).padding(horizontal = if (kind == Kind.QUIET) 4.dp else 16.dp, vertical = 8.dp),
+            Arrangement.Center, Alignment.CenterVertically) {
+            before?.invoke(this)
+            Text(text, style = if (kind == Kind.PLAIN || kind == Kind.QUIET) Type.body else Type.strong, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+fun Star(on: Boolean, onClick: () -> Unit) {
+    val name = tr(if (on) "Remove from favourites" else "Add to favourites")
+    Box(Modifier.size(48.dp).clip(SQUARE).clickable(role = Role.Button, onClickLabel = name, onClick = onClick)
+        .semantics { contentDescription = name }, Alignment.Center) {
+        Text(if (on) "★" else "☆", color = LocalColors.current.star, style = Type.title)
+    }
+}
+
+@Composable
+fun Tick(text: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean) -> Unit) {
+    val c = LocalColors.current
+    val back = if (c === LIGHT) c.strong else YELLOW
+    Row(Modifier.clip(SQUARE).toggleable(on, enabled = enabled, role = Role.Checkbox, onValueChange = onChange)
+        .defaultMinSize(minHeight = 48.dp).padding(end = 4.dp).alpha(if (enabled) 1f else 0.45f),
+        Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Canvas(Modifier.size(20.dp).clip(SQUARE).background(if (on) back else c.surface).border(1.dp, if (on) back else c.muted, SQUARE)) {
+            if (on) drawPath(Path().apply {
+                moveTo(size.width * 0.25f, size.height * 0.52f)
+                lineTo(size.width * 0.43f, size.height * 0.70f)
+                lineTo(size.width * 0.76f, size.height * 0.32f)
+            }, if (c === LIGHT) Color.White else NIGHT, style = Stroke(2.dp.toPx(), cap = StrokeCap.Square))
+        }
+        Text(text, style = Type.body, color = c.text)
+    }
+}
+
+/** A frame around something that belongs together. */
+@Composable
+fun Modifier.card(): Modifier = LocalColors.current.let { c -> clip(SQUARE).background(c.surface).border(1.dp, c.line, SQUARE) }
+
+// -- flags ------------------------------------------------------------------
+
+private const val FLAG_WIDE = 84
+private const val FLAG_HIGH = 48
+
+private object Flags {
+    private var sheet: ImageBitmap? = null
+    private var codes = emptyList<String>()
+
+    fun load(context: Context): Pair<ImageBitmap, List<String>> {
+        val found = sheet ?: context.assets.open("flags.png").use(BitmapFactory::decodeStream).asImageBitmap().also {
+            sheet = it
+            codes = context.assets.open("flags.txt").bufferedReader().use { file -> file.readText().trim().split(' ') }
+        }
+        return found to codes
+    }
+}
+
+/** A country's flag, or an empty place of the same size. The name is always beside it. */
+@Composable
+fun Flag(code: String) {
+    val context = LocalContext.current
+    val (sheet, codes) = remember { Flags.load(context) }
+    val number = codes.indexOf(code)
+    Canvas(Modifier.size(24.dp, 16.dp)) {
+        if (number >= 0) drawImage(sheet, IntOffset(number % 16 * FLAG_WIDE, number / 16 * FLAG_HIGH), IntSize(72, FLAG_HIGH),
+            dstSize = IntSize(size.width.toInt(), size.height.toInt()))
+    }
+}
+
+// -- what streaming services said -------------------------------------------
+
+private val NAMES = mapOf(FULL to N_("Likely works"), COUNTRY to N_("Right country"), ORIGINALS to N_("Originals only"),
+    WRONG_COUNTRY to N_("Wrong country"), UNCONFIRMED to N_("Country unknown"), BLOCKED to N_("Blocked"), ERROR to N_("Test failed"))
+private val MEANINGS = mapOf(
+    FULL to N_("The service accepts this server. That is no promise that a video plays."),
+    COUNTRY to N_("The service shows this country, but only says whether it accepts a VPN when a video starts."),
+    ORIGINALS to N_("The service has recognised the VPN and offers only its own titles."),
+    WRONG_COUNTRY to N_("The service sees another country."),
+    BLOCKED to N_("The service has recognised the VPN and refuses it."),
+    ERROR to N_("The service gave no clear answer."))
+
+/** Marks a text that is translated later, when it is shown. */
+private fun N_(text: String) = text
+
+private class Verdict(val service: Service, val kind: String, val region: String) {
+    val mark = when (kind) { FULL, COUNTRY -> "✓"; ERROR, UNCONFIRMED -> "?"; else -> "✕" }
+    val name get() = tr(NAMES.getValue(kind)) + if (kind == WRONG_COUNTRY && region.isNotEmpty()) " (${Texts.country(region)})" else ""
+
+    fun shade(c: Colors) = when (kind) { FULL, COUNTRY -> c.good; BLOCKED -> c.bad; ERROR -> c.muted; else -> c.warn }
+}
+
+/** Always in the same order. */
+private fun verdicts(found: Map<String, Found>, country: String) = Services.ALL.values.mapNotNull { service ->
+    found[service.key]?.let { Verdict(service, Services.verdict(service, it, country), it.region) }
+}
+
+/** Two columns, each as wide as it has to be. */
+@Composable
+private fun Pairs(modifier: Modifier, content: @Composable () -> Unit) = Layout(content, modifier) { parts, limits ->
+    val gap = 24.dp.roundToPx()
+    val between = 7.dp.roundToPx()
+    val left = parts.filterIndexed { at, _ -> at % 2 == 0 }.map { it.measure(Constraints(maxWidth = limits.maxWidth / 2)) }
+    val across = left.maxOf { it.width } + gap
+    val right = parts.filterIndexed { at, _ -> at % 2 == 1 }.map { it.measure(Constraints(maxWidth = maxOf(0, limits.maxWidth - across))) }
+    val high = left.zip(right) { one, other -> maxOf(one.height, other.height) }
+    layout(across + right.maxOf { it.width }, high.sum() + between * (high.size - 1)) {
+        var y = 0
+        for ((at, row) in high.withIndex()) {
+            left[at].placeRelative(0, y + (row - left[at].height) / 2)
+            right[at].placeRelative(across, y + (row - right[at].height) / 2)
+            y += row + between
+        }
+    }
+}
+
+/** What each service said, as short marks or as a small table. A tap explains them. */
+@Composable
+fun Verdicts(found: Map<String, Found>, country: String, table: Boolean, modifier: Modifier = Modifier) {
+    val all = verdicts(found, country)
+    if (all.isEmpty()) return
+    val c = LocalColors.current
+    var explained by remember { mutableStateOf(false) }
+    val touch = modifier.clip(SQUARE).clickable(onClickLabel = tr("Streaming services")) { explained = true }
+    if (table) Pairs(touch.padding(8.dp, 4.dp)) {
+        for (one in all) {
+            Text(one.service.name, style = Type.small, color = c.muted)
+            Text("${one.mark}  ${one.name}", style = Type.small, color = one.shade(c))
+        }
+    } else FlowRow(touch, Arrangement.spacedBy(14.dp), Arrangement.spacedBy(2.dp)) {
+        all.forEach { Text("${it.mark} ${it.service.name}", Modifier.semantics { contentDescription = "${it.service.name}: ${it.name}" }, it.shade(c), style = Type.small) }
+    }
+    if (explained) AlertDialog({ explained = false }, { TextButton({ explained = false }) { Text(tr("Close")) } },
+        title = { Text(tr("Streaming services")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
+                for (one in all) Column {
+                    Row { Text(one.service.name, style = Type.strong, color = c.text); Spacer(Modifier.width(10.dp)); Text("${one.mark} ${one.name}", style = Type.small, color = one.shade(c)) }
+                    MEANINGS[one.kind]?.let { Text(tr(it), style = Type.small, color = c.muted) }
+                }
+            }
+        })
+}
