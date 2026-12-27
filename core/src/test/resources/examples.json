@@ -1009,7 +1009,25 @@
     "JP"
    ],
    "expected": "JP",
-   "verdict": "full"
+   "verdict": "unsure"
+  },
+  {
+   "key": "netflix",
+   "found": [
+    "confirmed",
+    "JP"
+   ],
+   "expected": "JP",
+   "verdict": "confirmed"
+  },
+  {
+   "key": "netflix",
+   "found": [
+    "confirmed",
+    "US"
+   ],
+   "expected": "JP",
+   "verdict": "wrong_country"
   },
   {
    "key": "netflix",

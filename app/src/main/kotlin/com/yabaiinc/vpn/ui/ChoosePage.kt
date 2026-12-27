@@ -3,6 +3,7 @@ package com.yabaiinc.vpn.ui
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateBounds
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,13 +28,19 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,12 +66,13 @@ import com.yabaiinc.vpn.finding.Server
 import com.yabaiinc.vpn.finding.Service
 import com.yabaiinc.vpn.finding.Services
 import com.yabaiinc.vpn.finding.TestResult
+import kotlinx.coroutines.delay
 import java.util.Locale
 
 /** Pick a country, then one of its best servers. */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun ChoosePage(app: App, screen: Screen, globe: GlobeState, ball: Modifier, high: Dp) {
+fun ChoosePage(app: App, screen: Screen, globe: GlobeState, ball: Modifier, high: Dp, scroll: ScrollState, accuracy: () -> Unit) {
     val controller = app.controller
     // With servers to show, the globe makes room for them. Without, it is large, and everything is in
     // the middle, so that the screen does not look empty.
@@ -95,7 +103,7 @@ fun ChoosePage(app: App, screen: Screen, globe: GlobeState, ball: Modifier, high
                 Push(tr("Edit…"), Kind.QUIET, about = "${tr("Streaming services")}: ${tr("Edit…")}") { editing = true }
             }
             if (screen.known.isNotEmpty()) Known(screen, Modifier.glide(), inner, controller)
-            Results(screen, wanted, compact, controller, Modifier.glide())
+            Results(screen, wanted, compact, controller, Modifier.glide(), scroll, accuracy)
         }
     }
     if (picking) CountryList(screen, close = { picking = false }, controller)
@@ -157,6 +165,7 @@ private fun message(screen: Screen): String {
     val place = Texts.country(screen.settings.country)
     return when {
         screen.choosing -> tr("Finding the best server for you…")
+        screen.checking -> tr("Checking the best servers with your Netflix account…")
         screen.testing -> if (screen.good > 0) tr("Testing servers in {country}… Good ones so far: {n}", "country" to place, "n" to screen.good)
             else tr("Testing servers in {country}. This takes about 10 seconds.", "country" to place)
         screen.problem.isNotEmpty() -> tr(screen.problem)
@@ -170,7 +179,7 @@ private fun message(screen: Screen): String {
 }
 
 @Composable
-private fun Results(screen: Screen, wanted: List<Service>, compact: Boolean, controller: Controller, modifier: Modifier) {
+private fun Results(screen: Screen, wanted: List<Service>, compact: Boolean, controller: Controller, modifier: Modifier, scroll: ScrollState, accuracy: () -> Unit) {
     val c = LocalColors.current
     val message = message(screen)
     val canTest = screen.testing || screen.here > 0
@@ -191,12 +200,25 @@ private fun Results(screen: Screen, wanted: List<Service>, compact: Boolean, con
         }
         if (compact) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { said(Modifier.weight(1f)); again() }
         else { said(Modifier); again() }
-        for ((server, result) in screen.choices) {
+        if (screen.choices.isNotEmpty() && Services.NETFLIX in wanted && screen.account?.ended != false) {
+            Push(tr(if (screen.account == null) "Increase test accuracy" else "Sign in to Netflix again"), Kind.QUIET, onClick = accuracy)
+        }
+        // The rest follows as the user scrolls down to it.
+        var shown by remember(screen.settings.country) { mutableIntStateOf(AT_ONCE) }
+        LaunchedEffect(scroll, screen.settings.country) {
+            snapshotFlow { scroll.value > 0 && scroll.maxValue - scroll.value < 1200 }.collect { near ->
+                while (near && shown < MOST && scroll.maxValue - scroll.value < 1200) { shown += AT_ONCE; delay(60) }
+            }
+        }
+        for ((server, result) in screen.choices.take(shown)) key(server.key) {
             ServerCard(server, result, wanted, !screen.testing, server.key in screen.settings.favourites, controller)
         }
         if (screen.testing) repeat(Controller.CHOICES - screen.choices.size) { Waiting() }
     }
 }
+
+private const val AT_ONCE = 8
+private const val MOST = 60
 
 private fun speed(result: TestResult) = tr("{speed} Mbps", "speed" to String.format(Locale.ROOT, if (result.speed >= 10) "%.0f" else "%.1f", result.speed))
 
@@ -239,8 +261,9 @@ private fun Waiting() = Row(Modifier.fillMaxWidth().card().height(112.dp).paddin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Sheet(title: String, close: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
-    ModalBottomSheet(close, containerColor = LocalColors.current.surface, shape = SQUARE) {
+fun Sheet(title: String, close: () -> Unit, whole: Boolean = false, content: @Composable ColumnScope.() -> Unit) =
+    ModalBottomSheet(close, sheetState = rememberBottomSheetState(SheetValue.Hidden,
+        if (whole) setOf(SheetValue.Hidden, SheetValue.Expanded) else SheetValue.entries.toSet()), containerColor = LocalColors.current.surface, shape = SQUARE) {
         Text(title, Modifier.padding(20.dp, 0.dp, 20.dp, 10.dp).semantics { heading() }, LocalColors.current.text, style = Type.title)
         content()
     }

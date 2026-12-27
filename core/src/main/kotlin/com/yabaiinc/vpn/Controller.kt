@@ -4,6 +4,7 @@ import com.yabaiinc.vpn.engine.Line
 import com.yabaiinc.vpn.engine.Profile
 import com.yabaiinc.vpn.engine.Refused
 import com.yabaiinc.vpn.engine.TunnelError
+import com.yabaiinc.vpn.finding.Confirmed
 import com.yabaiinc.vpn.finding.FULL_UP
 import com.yabaiinc.vpn.finding.Feed
 import com.yabaiinc.vpn.finding.FeedError
@@ -11,6 +12,7 @@ import com.yabaiinc.vpn.finding.Found
 import com.yabaiinc.vpn.finding.ERROR
 import com.yabaiinc.vpn.finding.Judge
 import com.yabaiinc.vpn.finding.MINUTE
+import com.yabaiinc.vpn.finding.OFFLINE
 import com.yabaiinc.vpn.finding.OK
 import com.yabaiinc.vpn.finding.PublicAddress
 import com.yabaiinc.vpn.finding.Server
@@ -68,11 +70,15 @@ interface World {
     suspend fun ask(services: List<Service>): Map<String, Found>
 }
 
-class RealWorld(storage: Storage) : World {
+class RealWorld(private val storage: Storage, private val confirmed: Confirmed) : World {
     private val sources = Sources(storage)
     override suspend fun collect(report: suspend (String, List<Server>) -> Unit) = sources.collect(report)
     override suspend fun test(servers: List<Server>, wanted: List<Service>, report: suspend (Server, TestResult) -> Unit) =
-        Tester(wanted, report).run(servers)
+        coroutineScope {
+            val list = launch { confirmed.fetch() } // The test looks at it again at its end.
+            Tester(wanted, confirmed, storage.settings.accountChecks, report).run(servers)
+            list.cancel()
+        }
     override suspend fun address(seconds: Int, attempts: Int) = PublicAddress.now(seconds, attempts)
     override suspend fun ask(services: List<Service>) = Services.askAll(services)
 }
@@ -108,6 +114,7 @@ data class Screen(
     val countries: List<Country> = emptyList(),
     /** Servers in the chosen country. */
     val here: Int = 0,
+    /** Working servers, best first. Only a few during a test, while the order still changes. */
     val choices: List<Pair<Server, TestResult>> = emptyList(),
     /** Servers used or marked before, and whether each is a favourite. */
     val known: List<Pair<Server, Boolean>> = emptyList(),
@@ -117,6 +124,9 @@ data class Screen(
     val total: Int = 0,
     val good: Int = 0,
     val attempted: Boolean = false,
+    /** The best servers are being checked with the user's account. */
+    val checking: Boolean = false,
+    val account: Confirmed.Account? = null,
     val problem: String = "",
     val connection: Connection? = null,
 )
@@ -129,7 +139,8 @@ class Controller(
     private val storage: Storage,
     private val device: Device,
     private val scope: CoroutineScope,
-    private val world: World = RealWorld(storage),
+    val confirmed: Confirmed = Confirmed(storage),
+    private val world: World = RealWorld(storage, confirmed),
 ) {
     private val shown = MutableStateFlow(Screen(storage.settings))
     val screen: StateFlow<Screen> get() = shown
@@ -189,7 +200,7 @@ class Controller(
                 .map { (code, list) -> Country(code, list.maxOf { it.country }, list.size) }
                 .sortedWith(compareBy({ -it.servers }, { it.code })),
             here = here.size,
-            choices = Judge.rank(here, fresh, wanted).take(CHOICES).map { it to fresh.getValue(it.key) },
+            choices = Judge.rank(here, fresh, wanted).take(if (testJob != null) CHOICES else MOST_CHOICES).map { it to fresh.getValue(it.key) },
             known = (listOf(settings.lastServer) + settings.favourites).distinct().mapNotNull { byKey[it] }
                 .take(KNOWN).map { it to (it.key in settings.favourites) },
             testing = testJob != null,
@@ -198,6 +209,8 @@ class Controller(
             total = maxOf(1, testing.size),
             good = countGood(fresh),
             attempted = here.any { it.key in attempted },
+            checking = confirmed.checking,
+            account = confirmed.account,
             problem = problem,
             connection = connection,
         )
@@ -305,6 +318,25 @@ class Controller(
         it.copy(favourites = if (server.key in it.favourites) it.favourites - server.key else it.favourites + server.key)
     }
 
+    fun chooseLanguage(code: String) = change { it.copy(language = code) }
+
+    fun chooseTheme(name: String) = change { it.copy(theme = name) }
+
+    fun checkWithAccount(servers: Int) = change { it.copy(accountChecks = servers.coerceIn(Settings.ACCOUNT_CHECKS)) }
+
+    fun shareChecks(on: Boolean) = change { it.copy(shareChecks = on) }
+
+    /** The user has signed in or out. */
+    fun accountChanged() {
+        refresh()
+        if (confirmed.usable == null) return
+        if (connection != null) checkServices()
+        else {
+            abandonTest()
+            testAgain() // Also those with a recent result, as it lacks what the account sees.
+        }
+    }
+
     private fun change(how: (Settings) -> Settings) {
         storage.settings = how(settings)
         refresh()
@@ -396,7 +428,10 @@ class Controller(
     }
 
     private fun saveResults() {
-        scope.launch(Dispatchers.IO + NonCancellable) { storage.saveResults() }
+        scope.launch(Dispatchers.IO + NonCancellable) {
+            storage.saveResults()
+            confirmed.finish(settings.shareChecks)
+        }
     }
 
     // -- choosing for the user ----------------------------------------------
@@ -501,6 +536,7 @@ class Controller(
                 use(server, rest.isNotEmpty(), lost)
             } catch (error: TunnelError) {
                 val worked = connection?.checked == true
+                if (!worked && error !is Moved && device.network.value != null) failed(server, error)
                 if (worked || error is Moved) {
                     lost = true
                     homeSince = 0 // Perhaps the phone is on another network now.
@@ -519,6 +555,13 @@ class Controller(
                 } else queue = rest
             }
         }
+    }
+
+    /** What a test said about this server is no longer true, so it should not be offered again. */
+    private fun failed(server: Server, error: TunnelError) {
+        val result = storage.results[server.key] ?: return
+        storage.results += server.key to result.copy(status = if (error is Refused) FULL_UP else OFFLINE)
+        saveResults()
     }
 
     private suspend fun use(server: Server, moreWait: Boolean, lost: Boolean): Nothing {
@@ -596,7 +639,13 @@ class Controller(
         if (asked.isEmpty()) return
         connection = connection?.copy(checkingServices = true)
         refresh()
-        val found = world.ask(asked)
+        var found = world.ask(asked)
+        found[Services.NETFLIX.key]?.let { netflix ->
+            val status = confirmed.overConnection(connection?.address?.ip.orEmpty(), netflix.status) {
+                connection?.run { this.server.key == server.key && phase == Phase.CONNECTED } == true
+            }
+            found = found + (Services.NETFLIX.key to netflix.copy(status = status))
+        }
         val now = connection ?: return
         if (now.server.key != server.key || !now.verified) return
         connection = now.copy(checkingServices = false, services = found)
@@ -611,6 +660,7 @@ class Controller(
 
     companion object {
         const val CHOICES = 3
+        private const val MOST_CHOICES = 60
         const val LOST = "The VPN connection was lost. Your traffic is no longer going through the VPN."
         private const val KNOWN = 4
         private const val ATTEMPTS = 4

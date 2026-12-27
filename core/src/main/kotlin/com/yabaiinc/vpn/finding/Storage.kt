@@ -6,6 +6,7 @@ import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.IOException
+import java.util.Base64
 
 const val OFFLINE = "offline"
 const val BROKEN = "broken" // It answered, but could not be used.
@@ -44,7 +45,19 @@ data class Settings(
     val offered: List<String> = listOf("netflix", "disney", "prime"),
     val favourites: List<String> = emptyList(),
     val lastServer: String = "",
-)
+    /** Empty: as the phone. */
+    val language: String = "",
+    /** "light" or "dark". Empty: as the phone. */
+    val theme: String = "",
+    /** Servers to check with the user's own account in each test. See [Confirmed]. */
+    val accountChecks: Int = 5,
+    /** Tell others which of them work. */
+    val shareChecks: Boolean = true,
+) {
+    companion object {
+        val ACCOUNT_CHECKS = 1..15
+    }
+}
 
 @Serializable
 data class Listed(val header: String = "", val rows: Map<String, Row> = emptyMap()) {
@@ -61,8 +74,14 @@ const val HOUR = 60 * MINUTE
 /** Clocks get corrected, so a moment may lie a little in the future. */
 fun younger(moment: Long, limit: Long) = System.currentTimeMillis() - moment in -5 * MINUTE until limit
 
+/** Keeps something from other apps and people. Null means that this is not possible, or no longer. */
+interface Vault {
+    fun lock(open: ByteArray): ByteArray?
+    fun unlock(locked: ByteArray): ByteArray?
+}
+
 /** What is remembered between two starts. Changes come from one thread at a time. */
-class Storage(private val folder: File) {
+class Storage(private val folder: File, private val vault: Vault? = null) {
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
 
     var settings: Settings = read("settings", Settings.serializer()) ?: Settings()
@@ -74,6 +93,30 @@ class Storage(private val folder: File) {
     @Volatile var results: Map<String, TestResult> = read("results", RESULTS).orEmpty().filterValues { younger(it.time, 24 * HOUR) }
 
     fun saveResults() = write("results", RESULTS, results)
+
+    var checks: List<Confirmed.Entry>
+        get() = read("checks", CHECKS).orEmpty()
+        set(value) = write("checks", CHECKS, value)
+
+    /** Whoever has this could use the user's account with a streaming service. */
+    var account: Confirmed.Account?
+        get() = try {
+            val locked = Base64.getDecoder().decode(File(folder, "account").readText())
+            vault?.unlock(locked)?.let { json.decodeFromString(Confirmed.Account.serializer(), String(it)) }
+        } catch (_: IOException) {
+            null
+        } catch (_: IllegalArgumentException) { // Also if it is no JSON.
+            null
+        }
+        @Synchronized set(value) {
+            val file = File(folder, "account")
+            val locked = value?.let { vault?.lock(json.encodeToString(Confirmed.Account.serializer(), it).toByteArray()) }
+            if (locked == null) file.delete() // Rather than keep it where others could read it.
+            else try {
+                file.writeText(Base64.getEncoder().encodeToString(locked))
+            } catch (_: IOException) {
+            }
+        }
 
     var mirrors: Mirrors
         get() = (read("mirrors", Mirrors.serializer()) ?: Mirrors()).let { saved ->
@@ -126,5 +169,6 @@ class Storage(private val folder: File) {
     private companion object {
         val RESULTS = kotlinx.serialization.builtins.MapSerializer(
             kotlinx.serialization.serializer<String>(), TestResult.serializer())
+        val CHECKS = kotlinx.serialization.builtins.ListSerializer(Confirmed.Entry.serializer())
     }
 }

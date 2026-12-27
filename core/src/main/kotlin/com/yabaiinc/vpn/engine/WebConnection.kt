@@ -4,7 +4,7 @@ import java.util.zip.DataFormatException
 import javax.net.ssl.SSLException
 
 /** What a website answered. */
-class Page(val status: Int, val headers: Map<String, String>, val body: ByteArray) {
+class Page(val status: Int, val headers: Map<String, String>, val body: ByteArray, /** Those it set just now. */ val cookies: Map<String, String> = emptyMap()) {
     val text: String get() = String(body)
 
     /** Where the visitor was sent, if anywhere. */

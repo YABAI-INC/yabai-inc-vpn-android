@@ -5,16 +5,29 @@ volunteers of [VPN Gate](https://www.vpngate.net/). No account, nothing to pay, 
 [YABAI-INC VPN](https://github.com/YABAI-INC/yabai-inc-vpn) for Windows, Linux and Mac, on a phone.
 
 <p align="center">
-  <img src="docs/images/choose.png" width="32%" alt="The main screen: choose a country, and the three best servers are offered with their speed and the streaming services they work with">
+  <img src="docs/images/choose.png" width="32%" alt="The main screen: choose a country, and its best servers are listed with their speed and the streaming services they work with">
   <img src="docs/images/connected.png" width="32%" alt="Connected: the country and address websites see, time and data used, and buttons that open the streaming services">
 </p>
 
 1. **Choose a country.** Its servers are tested in about 10 seconds.
-2. **Pick one of the three best**, or press **Choose for me**. You see each server's real speed and whether Netflix, Disney+
-   and Prime Video accept it.
+2. **Pick a server**, or press **Choose for me**. The best come first, and there are more as you scroll down. You see each
+   server's real speed and whether Netflix, Disney+ and Prime Video accept it.
 
 If a server disappears or you leave the Wi-Fi, the app connects again by itself. It needs Android 8 or newer, and speaks
 English, Español, Français, Deutsch, Português (Brasil), 日本語, 한국어, 简体中文 and 繁體中文.
+
+The gear opens the settings: language, light or dark, and Netflix.
+
+## Netflix
+
+Netflix refuses many VPN servers only after you sign in, so a test without an account cannot tell. These servers have a
+**?**. A **✓** means that a signed-in member has seen everything there in the last 24 hours. Users of this app and of the
+desktop app share these results; only the servers' addresses are sent, and you can turn it off.
+
+To check more servers, press **Increase test accuracy** and sign in on Netflix's own page. In each test, the app then checks
+up to 5 of the best servers with your account, one after another. You can choose 1 to 15. The session is encrypted on your
+phone until you sign out. Netflix's terms do not allow automated access and it may put an account on hold, so a low number
+is safer.
 
 > **Volunteers run these servers.** They can see which sites you visit, and many keep logs. Do not use them for banking
 > or anything private, and follow the law where you live.

@@ -26,7 +26,12 @@ object Judge {
     const val CROWDED = 85
 
     /** Seconds. A very fast server with two services beats a very slow one with three. */
-    private const val MISSING_COST = 4
+    private const val MISSING_COST = 4.0
+    private const val UNSURE_COST = 2.0 // About half of those that may work do. See Confirmed.
+
+    // Dozens of VPN Gate's own servers send their traffic out through a few common addresses. Netflix
+    // refused members at all four tried, while 8 of 13 volunteers' own addresses worked (2026-12-27).
+    private const val SHARED_COST = 1.5
 
     fun worksWith(server: Server, result: TestResult?, service: Service) =
         result?.status == OK && Services.works(service, result.services[service.key], server.code)
@@ -52,7 +57,9 @@ object Judge {
     fun rank(servers: List<Server>, results: Map<String, TestResult>, wanted: List<Service>): List<Server> =
         servers.filter { results[it.key]?.status == OK }.sortedBy { server ->
             val result = results.getValue(server.key)
-            waitingTime(server, result) + MISSING_COST * missing(server, result, wanted)
+            val unsure = wanted.count { Services.verdict(it, result.services[it.key], server.code) == UNSURE }
+            val shared = result.address.isNotEmpty() && result.address != server.ip
+            waitingTime(server, result) + MISSING_COST * missing(server, result, wanted) + unsure * (UNSURE_COST + if (shared) SHARED_COST else 0.0)
         }
 }
 
@@ -65,6 +72,9 @@ object Judge {
  */
 class Tester(
     private val wanted: List<Service>,
+    /** What members saw, and the account to see more with. */
+    private val confirmed: Confirmed? = null,
+    private val accountChecks: Int = 0,
     /** Twice if the speed follows later. Called on one thread at a time. */
     private val report: suspend (Server, TestResult) -> Unit,
 ) {
@@ -104,7 +114,9 @@ class Tester(
                 }
                 settling = false
                 tests.forEach { it.cancel() } // The rest would only slow down the measurements.
+                for (server in servers) correct(server) // The shared list may have come only now.
                 timeTheBest()
+                askAsMember(servers)
             }
         } finally {
             open.values.forEach { it.second.close() }
@@ -137,9 +149,72 @@ class Tester(
     }
 
     private suspend fun one(server: Server) {
-        val result = use(server)
-        results[server.key] = result
-        report(server, result)
+        results[server.key] = use(server)
+        if (!correct(server)) report(server, results.getValue(server.key))
+    }
+
+    /** Put in what members saw at this address. True if that changed something, and was reported. */
+    private suspend fun correct(server: Server): Boolean {
+        val result = results[server.key] ?: return false
+        val found = result.services[NETFLIX] ?: return false
+        val status = confirmed?.apply(result.address, found.status) ?: found.status
+        if (status == found.status) return false
+        change(server, status)
+        return true
+    }
+
+    private suspend fun change(server: Server, status: String) {
+        val result = results.getValue(server.key)
+        val changed = result.copy(services = result.services + (NETFLIX to result.services.getValue(NETFLIX).copy(status = status)))
+        results[server.key] = changed
+        report(server, changed)
+    }
+
+    /** Check the best few with the user's account, one after another, until enough are sure to work. */
+    private suspend fun askAsMember(servers: List<Server>) {
+        val known = confirmed ?: return
+        val account = known.usable ?: return
+        if (Services.NETFLIX !in wanted) return
+        var left = minOf(accountChecks, known.leftToday(accountChecks))
+        var sure = 0
+        try {
+            for (server in Judge.rank(servers, results, wanted)) {
+                correct(server) // Another server with the same address was asked.
+                val result = results.getValue(server.key)
+                val answer = Services.verdict(Services.NETFLIX, result.services[NETFLIX], server.code)
+                if (answer == CONFIRMED) sure++
+                if (sure >= WANTED || left <= 0) return
+                if (answer != UNSURE || result.address.isEmpty()) continue
+                left--
+                known.checking = true
+                report(server, result) // So that the user sees what is going on.
+                val sees = memberSees(server, account.cookies)
+                if (sees != null) {
+                    known.learn(result.address, sees)
+                    change(server, if (sees) CONFIRMED else ORIGINALS)
+                    if (sees) sure++
+                }
+                delay(PAUSE)
+            }
+        } catch (_: Netflix.SignedOut) {
+            known.ended()
+        } finally {
+            known.checking = false
+        }
+    }
+
+    private suspend fun memberSees(server: Server, cookies: Map<String, String>): Boolean? {
+        val tunnel = Tunnel(server.profile)
+        try {
+            return withTimeoutOrNull((SECONDS + 6) * 1000L) {
+                tunnel.open()
+                withContext(tunnel.loop) { Netflix.memberThrough(tunnel, cookies) }
+            }
+        } catch (_: TunnelError) {
+            return null
+        } finally {
+            tunnel.close()
+        }
     }
 
     private suspend fun use(server: Server): TestResult {
@@ -217,12 +292,14 @@ class Tester(
     }
 
     companion object {
+        private const val NETFLIX = "netflix"
+        private const val PAUSE = 1000L // Between two servers that are checked with the user's account.
         private const val PARALLEL = 64
         private const val SECONDS = 8
         private const val RETRIES = 4
-        private const val SETTLED = 4500 // By then, every server worth choosing has been checked.
-        private const val MOST_ROUNDS = 1.4 // Enough to offer three good ones; nobody waits for all.
-        private const val PROMISING = 10 // With this many good ones there is no need to wait for more.
+        private const val SETTLED = 5000 // By then, every server worth choosing has been checked.
+        private const val MOST_ROUNDS = 3.0 // Enough for a long list to choose from.
+        private const val PROMISING = 24 // With this many good ones there is no need to wait for more.
         private const val TIMED = 9
         private const val TIMED_AT_ONCE = 3 // More would compete for the user's own bandwidth.
         private const val WANTED = 3

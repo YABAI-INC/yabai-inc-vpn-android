@@ -7,6 +7,7 @@ import com.yabaiinc.vpn.engine.TunnelError
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -24,6 +25,12 @@ const val ERROR = "error"
 const val COUNTRY = "country"
 const val WRONG_COUNTRY = "wrong_country"
 const val UNCONFIRMED = "unconfirmed"
+
+/** As FULL, but seen by a signed-in member. See [Confirmed]. */
+const val CONFIRMED = "confirmed"
+
+/** It accepts visitors, but is known to refuse members at many such servers. */
+const val UNSURE = "unsure"
 
 class Service(
     val key: String,
@@ -455,13 +462,15 @@ object Services {
     /** Combine an answer with the country the server should be in. Empty if not tested. */
     fun verdict(service: Service, found: Found?, expected: String): String = when {
         found == null -> ""
-        !service.namesCountry || found.status !in listOf(FULL, ORIGINALS, COUNTRY) -> found.status
+        !service.namesCountry || found.status !in listOf(FULL, ORIGINALS, COUNTRY, CONFIRMED) -> found.status
         found.region.isEmpty() || expected.isEmpty() -> UNCONFIRMED
-        found.region.equals(expected, ignoreCase = true) -> found.status
-        else -> WRONG_COUNTRY
+        !found.region.equals(expected, ignoreCase = true) -> WRONG_COUNTRY
+        service === NETFLIX && found.status == FULL -> UNSURE
+        else -> found.status
     }
 
-    fun works(service: Service, found: Found?, expected: String) = verdict(service, found, expected) in listOf(FULL, COUNTRY)
+    /** As far as is known. */
+    fun works(service: Service, found: Found?, expected: String) = verdict(service, found, expected) in listOf(FULL, COUNTRY, CONFIRMED, UNSURE)
 
     /** Ask a service from a server we are logged in to. Not for Netflix. */
     suspend fun askThrough(tunnel: Tunnel, service: Service): Found {
@@ -501,6 +510,12 @@ object Services {
     }
 
     suspend fun askAll(services: List<Service>): Map<String, Found> = coroutineScope {
-        services.map { async { it.key to ask(it) } }.awaitAll().toMap()
+        services.map { service ->
+            async {
+                val first = ask(service)
+                // Right after connecting, the first answer is sometimes lost.
+                service.key to if (first.status == ERROR) { delay(1500); ask(service) } else first
+            }
+        }.awaitAll().toMap()
     }
 }

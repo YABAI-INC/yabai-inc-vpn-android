@@ -34,12 +34,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -52,6 +54,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.yabaiinc.vpn.finding.BLOCKED
+import com.yabaiinc.vpn.finding.CONFIRMED
 import com.yabaiinc.vpn.finding.COUNTRY
 import com.yabaiinc.vpn.finding.ERROR
 import com.yabaiinc.vpn.finding.FULL
@@ -60,6 +63,7 @@ import com.yabaiinc.vpn.finding.ORIGINALS
 import com.yabaiinc.vpn.finding.Service
 import com.yabaiinc.vpn.finding.Services
 import com.yabaiinc.vpn.finding.UNCONFIRMED
+import com.yabaiinc.vpn.finding.UNSURE
 import com.yabaiinc.vpn.finding.WRONG_COUNTRY
 
 // -- buttons ----------------------------------------------------------------
@@ -102,6 +106,22 @@ fun Star(on: Boolean, onClick: () -> Unit) {
     Box(Modifier.size(48.dp).clip(SQUARE).clickable(role = Role.Button, onClickLabel = name, onClick = onClick)
         .semantics { contentDescription = name }, Alignment.Center) {
         Text(if (on) "★" else "☆", color = LocalColors.current.star, style = Type.title)
+    }
+}
+
+/** Opens the settings. */
+@Composable
+fun Gear(modifier: Modifier, onClick: () -> Unit) {
+    val name = tr("Settings")
+    val shade = LocalColors.current.muted
+    Box(modifier.size(48.dp).clip(SQUARE).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = name }, Alignment.Center) {
+        Canvas(Modifier.size(22.dp)) {
+            val wide = size.width
+            drawCircle(shade, wide * 0.29f, style = Stroke(wide * 0.17f))
+            repeat(8) { tooth ->
+                rotate(tooth * 45f) { drawLine(shade, Offset(center.x, wide * 0.02f), Offset(center.x, wide * 0.17f), wide * 0.17f) }
+            }
+        }
     }
 }
 
@@ -160,23 +180,26 @@ fun Flag(code: String) {
 // -- what streaming services said -------------------------------------------
 
 private val NAMES = mapOf(FULL to N_("Likely works"), COUNTRY to N_("Right country"), ORIGINALS to N_("Originals only"),
-    WRONG_COUNTRY to N_("Wrong country"), UNCONFIRMED to N_("Country unknown"), BLOCKED to N_("Blocked"), ERROR to N_("Test failed"))
+    WRONG_COUNTRY to N_("Wrong country"), UNCONFIRMED to N_("Country unknown"), BLOCKED to N_("Blocked"), ERROR to N_("Test failed"),
+    CONFIRMED to N_("Works"), UNSURE to N_("May work"))
 private val MEANINGS = mapOf(
     FULL to N_("The service accepts this server. That is no promise that a video plays."),
     COUNTRY to N_("The service shows this country, but only says whether it accepts a VPN when a video starts."),
     ORIGINALS to N_("The service has recognised the VPN and offers only its own titles."),
     WRONG_COUNTRY to N_("The service sees another country."),
     BLOCKED to N_("The service has recognised the VPN and refuses it."),
-    ERROR to N_("The service gave no clear answer."))
+    ERROR to N_("The service gave no clear answer."),
+    CONFIRMED to N_("Checked with a signed-in account: everything is available."),
+    UNSURE to N_("Accepted without signing in, but Netflix refuses many such servers once you sign in. “Increase test accuracy” finds out."))
 
 /** Marks a text that is translated later, when it is shown. */
 private fun N_(text: String) = text
 
 private class Verdict(val service: Service, val kind: String, val region: String) {
-    val mark = when (kind) { FULL, COUNTRY -> "✓"; ERROR, UNCONFIRMED -> "?"; else -> "✕" }
+    val mark = when (kind) { FULL, COUNTRY, CONFIRMED -> "✓"; ERROR, UNCONFIRMED, UNSURE -> "?"; else -> "✕" }
     val name get() = tr(NAMES.getValue(kind)) + if (kind == WRONG_COUNTRY && region.isNotEmpty()) " (${Texts.country(region)})" else ""
 
-    fun shade(c: Colors) = when (kind) { FULL, COUNTRY -> c.good; BLOCKED -> c.bad; ERROR -> c.muted; else -> c.warn }
+    fun shade(c: Colors) = when (kind) { FULL, COUNTRY, CONFIRMED -> c.good; BLOCKED -> c.bad; ERROR, UNSURE -> c.muted; else -> c.warn }
 }
 
 /** Always in the same order. */

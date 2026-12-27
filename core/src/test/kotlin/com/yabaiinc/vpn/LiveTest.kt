@@ -15,6 +15,9 @@ import kotlin.random.Random
 class LiveTest {
     private val storage = Storage(Files.createTempDirectory("live").toFile())
 
+    /** With `NetflixId=...; SecureNetflixId=...` in NETFLIX_SESSION, five servers are checked with that account, too. */
+    private val known = Confirmed(storage, "").apply { Netflix.session(System.getenv("NETFLIX_SESSION").orEmpty()).ifEmpty { null }?.let { signedIn(it, "") } }
+
     @Before
     fun onlyWhenAsked() = assumeTrue(System.getProperty("live") == "true")
 
@@ -27,7 +30,7 @@ class LiveTest {
             val results = HashMap<String, TestResult>()
             val wanted = Services.wanted(Settings())
             val start = Tunnel.now()
-            Tester(wanted) { server, result -> results[server.key] = result }.run(servers)
+            Tester(wanted, known, 5) { server, result -> results[server.key] = result }.run(servers)
             println("$code: ${servers.size} servers in ${(Tunnel.now() - start) / 1000.0} s: ${results.values.groupingBy { it.status }.eachCount()}")
             for (server in Judge.rank(servers, results, wanted).take(6)) results.getValue(server.key).let {
                 println("  ${server.source} ${server.hostname} ${it.ping} ms, ${it.speed} Mbps, sees ${it.address} ${it.country}, " +

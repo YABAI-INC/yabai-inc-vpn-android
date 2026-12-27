@@ -63,7 +63,9 @@ object Web {
                 }
             }
             val place = if (follow) connection.url.toString() else connection.getHeaderField("Location").orEmpty()
-            return Page(status, mapOf("location" to place), body.toByteArray())
+            val cookies = connection.headerFields.entries.filter { it.key.equals("Set-Cookie", ignoreCase = true) }.flatMap { it.value }
+                .map { it.substringBefore(';') }.filter { '=' in it }.associate { it.substringBefore('=').trim() to it.substringAfter('=') }
+            return Page(status, mapOf("location" to place), body.toByteArray(), cookies)
         } catch (error: RuntimeException) { // Android's own code throws these for some broken answers.
             throw IOException(error)
         } finally {

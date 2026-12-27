@@ -41,39 +41,42 @@ import java.util.Locale
 private const val OPEN = 3 // Buttons.
 
 @Composable
-fun ConnectedPage(app: App, screen: Screen, now: Connection, globe: GlobeState, ball: Modifier, high: Dp) = Box(Modifier.fillMaxWidth().heightIn(min = high), Alignment.Center) {
+fun ConnectedPage(app: App, screen: Screen, now: Connection, globe: GlobeState, ball: Modifier, high: Dp, settings: () -> Unit) = Box(Modifier.fillMaxWidth().heightIn(min = high), Alignment.Center) {
     val c = LocalColors.current
     val context = LocalContext.current
     val place = Texts.country(now.country, now.server.country)
     val connected = now.phase == Phase.CONNECTED
-    Column(Modifier.fillMaxWidth().card().padding(16.dp, 28.dp, 16.dp, 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Globe(globe, Modifier.widthIn(max = 196.dp).then(ball))
-        Spacer(Modifier.height(14.dp))
-        val (title, shade) = when {
-            now.problem -> tr("Connected, but there is a problem") to c.bad
-            connected -> tr("Connected to {country}", "country" to place) to c.good
-            now.phase == Phase.RECONNECTING -> tr("Reconnecting…") to c.warn
-            else -> tr("Connecting to {country}…", "country" to place) to c.text
-        }
-        Text(title, Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, shade, style = Type.title, textAlign = TextAlign.Center)
-        if (connected) Text(detail(now), Modifier.padding(top = 6.dp), c.text, style = Type.body.copy(lineBreak = LineBreak.Heading), textAlign = TextAlign.Center)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(now.server.hostname, color = c.muted, style = Type.small)
-            Star(now.server.key in screen.settings.favourites) { app.controller.star(now.server) }
-        }
-        if (connected) Text(usage(now.since, app.phone.traffic), color = c.muted, style = Type.small)
-        if (now.services.isNotEmpty()) Verdicts(now.services, now.country, table = true, Modifier.padding(top = 14.dp))
-        val sites = if (now.problem) emptyList() else Services.ALL.values.filter { Services.works(it, now.services[it.key], now.country) }.take(OPEN)
-        if (sites.isNotEmpty()) FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) {
-            for (service in sites) Push(tr("Open {name}", "name" to service.name), Kind.PLAIN) {
-                try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(service.site))) } catch (_: ActivityNotFoundException) { }
+    Box(Modifier.fillMaxWidth().card()) {
+        Column(Modifier.fillMaxWidth().padding(16.dp, 28.dp, 16.dp, 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Globe(globe, Modifier.widthIn(max = 196.dp).then(ball))
+            Spacer(Modifier.height(14.dp))
+            val (title, shade) = when {
+                now.problem -> tr("Connected, but there is a problem") to c.bad
+                connected -> tr("Connected to {country}", "country" to place) to c.good
+                now.phase == Phase.RECONNECTING -> tr("Reconnecting…") to c.warn
+                else -> tr("Connecting to {country}…", "country" to place) to c.text
+            }
+            Text(title, Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, shade, style = Type.title, textAlign = TextAlign.Center)
+            if (connected) Text(detail(now), Modifier.padding(top = 6.dp), c.text, style = Type.body.copy(lineBreak = LineBreak.Heading), textAlign = TextAlign.Center)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(now.server.hostname, color = c.muted, style = Type.small)
+                Star(now.server.key in screen.settings.favourites) { app.controller.star(now.server) }
+            }
+            if (connected) Text(usage(now.since, app.phone.traffic), color = c.muted, style = Type.small)
+            if (now.services.isNotEmpty()) Verdicts(now.services, now.country, table = true, Modifier.padding(top = 14.dp))
+            val sites = if (now.problem) emptyList() else Services.ALL.values.filter { Services.works(it, now.services[it.key], now.country) }.take(OPEN)
+            if (sites.isNotEmpty()) FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) {
+                for (service in sites) Push(tr("Open {name}", "name" to service.name), Kind.PLAIN) {
+                    try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(service.site))) } catch (_: ActivityNotFoundException) { }
+                }
+            }
+            Spacer(Modifier.height(26.dp))
+            Push(tr(if (connected) "Disconnect" else "Cancel"), if (connected) Kind.DANGER else Kind.PLAIN, Modifier.widthIn(min = 220.dp), onClick = app::disconnect)
+            if (now.verified && !now.checkingServices && Services.wanted(screen.settings).any { it.offeredIn(now.server.code) }) {
+                Push(tr("Check streaming services again"), Kind.QUIET, Modifier.padding(top = 4.dp), onClick = app.controller::checkServices)
             }
         }
-        Spacer(Modifier.height(26.dp))
-        Push(tr(if (connected) "Disconnect" else "Cancel"), if (connected) Kind.DANGER else Kind.PLAIN, Modifier.widthIn(min = 220.dp), onClick = app::disconnect)
-        if (now.verified && !now.checkingServices && Services.wanted(screen.settings).any { it.offeredIn(now.server.code) }) {
-            Push(tr("Check streaming services again"), Kind.QUIET, Modifier.padding(top = 4.dp), onClick = app.controller::checkServices)
-        }
+        Gear(Modifier.align(Alignment.TopEnd), settings)
     }
 }
 

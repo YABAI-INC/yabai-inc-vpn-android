@@ -42,7 +42,8 @@ class ControllerTest {
         var slow = false // Websites do not answer for a while.
         override val network = MutableStateFlow<String?>("wifi")
         val storage = Storage(Files.createTempDirectory("controller").toFile())
-        val controller = Controller(storage, this, scope, this)
+        val confirmed = Confirmed(storage, list = "")
+        val controller = Controller(storage, this, scope, confirmed, this)
 
         override suspend fun collect(report: suspend (String, List<Server>) -> Unit): Boolean { report("vpngate", servers); return true }
         override suspend fun test(servers: List<Server>, wanted: List<Service>, report: suspend (Server, TestResult) -> Unit) {
@@ -83,10 +84,10 @@ class ControllerTest {
     }
 
     @Test
-    fun `a chosen country is tested and its three best servers are offered`() = run {
+    fun `a chosen country is tested and its working servers are offered, best first`() = run {
         status["one"] = OFFLINE
         started()
-        val screen = see("offered") { it.choices.size == 3 && !it.testing }
+        val screen = see("offered") { it.choices.size >= 3 && !it.testing }
         assertEquals(listOf("two", "three", "four"), screen.choices.map { it.first.hostname })
         assertEquals(1, tests)
         assertNull(screen.connection)
@@ -96,7 +97,7 @@ class ControllerTest {
     fun `choosing for the user connects to the best, and to the next if that one is full`() = run {
         refusing += "one"
         started()
-        see("tested") { it.choices.size == 3 && !it.testing }
+        see("tested") { it.choices.size >= 3 && !it.testing }
         controller.chooseForMe()
         val screen = connected("two")
         assertEquals(listOf("one", "one", "one", "two"), dialled)
@@ -124,7 +125,7 @@ class ControllerTest {
     fun `a server that lets us in but carries nothing is passed over`() = run {
         silent += "one"
         started()
-        see("tested") { it.choices.size == 3 && !it.testing }
+        see("tested") { it.choices.size >= 3 && !it.testing }
         controller.chooseForMe()
         connected("two")
         assertEquals(listOf("one", "two"), dialled)
@@ -134,7 +135,7 @@ class ControllerTest {
     fun `it is said if websites still see the normal address`() = run {
         leaking += "one"
         started()
-        see("tested") { it.choices.size == 3 && !it.testing }
+        see("tested") { it.choices.size >= 3 && !it.testing }
         controller.connectTo(servers[0])
         val seen = see("checked") { it.connection?.checked == true }.connection!!
         assertTrue(seen.problem && !seen.verified && seen.homeKnown)
@@ -144,7 +145,7 @@ class ControllerTest {
     @Test
     fun `a lost connection goes on with the next best server`() = run {
         started()
-        see("tested") { it.choices.size == 3 && !it.testing }
+        see("tested") { it.choices.size >= 3 && !it.testing }
         controller.connectTo(servers[0])
         connected("one")
         line!!.end.completeExceptionally(TunnelError("gone"))
@@ -156,7 +157,7 @@ class ControllerTest {
     @Test
     fun `on another network the same server is tried first`() = run {
         started()
-        see("tested") { it.choices.size == 3 && !it.testing }
+        see("tested") { it.choices.size >= 3 && !it.testing }
         controller.connectTo(servers[1])
         connected("two")
         network.value = null
@@ -172,7 +173,7 @@ class ControllerTest {
     fun `a network change before the first check is no failure`() = run {
         silent += "one"
         started()
-        see("tested") { it.choices.size == 3 && !it.testing }
+        see("tested") { it.choices.size >= 3 && !it.testing }
         slow = true
         controller.connectTo(servers[0])
         see("carrying") { it.connection?.phase == Phase.CONNECTED }
@@ -188,7 +189,7 @@ class ControllerTest {
     @Test
     fun `giving up is said, and leaves nothing behind`() = run {
         started()
-        see("tested") { it.choices.size == 3 && !it.testing }
+        see("tested") { it.choices.size >= 3 && !it.testing }
         controller.connectTo(servers[0])
         connected("one")
         refusing += listOf("one", "two", "three", "four")
@@ -208,7 +209,7 @@ class ControllerTest {
     fun `without Android's permission nothing is dialled`() = run {
         allowed = false
         started()
-        see("tested") { it.choices.size == 3 && !it.testing }
+        see("tested") { it.choices.size >= 3 && !it.testing }
         controller.connectTo(servers[0])
         see("told") { it.connection == null && it.problem.isNotEmpty() }
         assertTrue(dialled.isEmpty())
@@ -219,13 +220,13 @@ class ControllerTest {
         controller.offerServices(listOf("netflix", "disney", "prime", "abema"))
         controller.tickService("abema", false)
         started()
-        see("tested") { it.choices.size == 3 && !it.testing }
+        see("tested") { it.choices.size >= 3 && !it.testing }
         val before = tests
         controller.tickService("prime", false)
         delay(1100)
         assertEquals(before, tests)
         controller.tickService("abema", true)
-        see("tested with ABEMA") { screen -> screen.choices.size == 3 && screen.choices.all { "abema" in it.second.services } && !screen.testing }
+        see("tested with ABEMA") { screen -> screen.choices.size == 4 && screen.choices.all { "abema" in it.second.services } && !screen.testing }
         assertEquals(before + 1, tests)
     }
 
@@ -247,7 +248,70 @@ class ControllerTest {
         see("testing") { it.testing && it.done == 4 }
         controller.stopTest()
         val screen = see("stopped") { !it.testing }
-        assertEquals(3, screen.choices.size)
+        assertEquals(4, screen.choices.size) // During the test, only the first three.
         assertTrue(dialled.isEmpty())
+    }
+
+    @Test
+    fun `only a few are shown while the order still changes`() = run {
+        wait = true
+        started()
+        assertEquals(3, see("testing") { it.testing && it.done == 4 }.choices.size)
+        go.send(Unit)
+        assertEquals(4, see("tested") { !it.testing }.choices.size)
+    }
+
+    @Test
+    fun `whoever signs in gets new results at once`() = run {
+        started()
+        see("tested") { it.choices.size >= 3 && !it.testing }
+        val before = tests
+        confirmed.signedIn(mapOf("NetflixId" to "a", "SecureNetflixId" to "b"), "Me")
+        controller.accountChanged()
+        see("tested again") { !it.testing && tests == before + 1 && it.account?.profile == "Me" }
+        confirmed.signOut()
+        controller.accountChanged()
+        assertNull(see("signed out") { it.account == null }.account)
+        assertEquals(before + 1, tests)
+    }
+
+    @Test
+    fun `what members saw is used for the current connection`() = run {
+        started()
+        see("tested") { it.choices.size >= 3 && !it.testing }
+        confirmed.learn("198.51.100.1", false)
+        confirmed.learn("198.51.100.2", true)
+        controller.connectTo(servers[0])
+        assertEquals(ORIGINALS, connected("one").connection!!.services["netflix"]!!.status)
+        controller.disconnect()
+        see("disconnected") { it.connection == null }
+        controller.connectTo(servers[1])
+        assertEquals(CONFIRMED, connected("two").connection!!.services["netflix"]!!.status)
+        assertEquals(CONFIRMED, storage.results.getValue(servers[1].key).services["netflix"]!!.status)
+    }
+
+    @Test
+    fun `a server that cannot be reached is no longer offered`() = run {
+        silent += "two"
+        refusing += "one"
+        started()
+        see("tested") { it.choices.size >= 3 && !it.testing }
+        controller.chooseForMe()
+        connected("three")
+        controller.disconnect()
+        val screen = see("disconnected") { it.connection == null }
+        assertEquals(listOf("three", "four"), screen.choices.map { it.first.hostname })
+        assertEquals(listOf(FULL_UP, OFFLINE), servers.take(2).map { storage.results.getValue(it.key).status })
+    }
+
+    @Test
+    fun `settings are kept`() = run {
+        controller.chooseTheme("dark")
+        controller.chooseLanguage("ja")
+        controller.checkWithAccount(99)
+        controller.shareChecks(false)
+        val now = controller.screen.value.settings
+        assertEquals(now, storage.settings)
+        assertEquals(listOf("dark", "ja", 15, false), listOf(now.theme, now.language, now.accountChecks, now.shareChecks))
     }
 }

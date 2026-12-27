@@ -1,6 +1,7 @@
 package com.yabaiinc.vpn.ui
 
 import android.content.Context
+import android.os.LocaleList
 import org.json.JSONObject
 
 /**
@@ -12,17 +13,24 @@ object Texts {
     @Volatile private var countries = emptyMap<String, String>()
     private var language = ""
 
-    /** Use the phone's language, or the one chosen for this app in Android's settings. */
-    fun follow(context: Context) {
-        val wanted = context.resources.configuration.locales
-        val found = (0 until wanted.size()).firstNotNullOfOrNull { number ->
-            val locale = wanted[number]
-            when (locale.language) {
-                "zh" -> if (locale.script == "Hant" || locale.country in listOf("TW", "HK", "MO")) "zh_TW" else "zh_CN"
-                "en", "de", "es", "fr", "ja", "ko", "pt" -> locale.language
-                else -> null
-            }
-        } ?: "en"
+    /** In their own names, as whoever looks for one may not read any other. */
+    val LANGUAGES = linkedMapOf("en" to "English", "de" to "Deutsch", "es" to "Español", "fr" to "Français", "ja" to "日本語",
+        "ko" to "한국어", "pt" to "Português", "zh_CN" to "简体中文", "zh_TW" to "繁體中文")
+
+    fun locales(code: String): LocaleList = if (code.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(code.replace('_', '-'))
+
+    /** Our language for the first of these that we know. */
+    fun nearest(wanted: LocaleList): String = (0 until wanted.size()).firstNotNullOfOrNull { number ->
+        val locale = wanted[number]
+        when (locale.language) {
+            "zh" -> if (locale.script == "Hant" || locale.country in listOf("TW", "HK", "MO")) "zh_TW" else "zh_CN"
+            in LANGUAGES -> locale.language
+            else -> null
+        }
+    } ?: "en"
+
+    fun follow(context: Context, wanted: LocaleList) {
+        val found = nearest(wanted)
         if (found == language) return
         val file = JSONObject(context.assets.open("languages/$found.json").bufferedReader().use { it.readText() })
         fun part(name: String) = file.getJSONObject(name).let { part -> part.keys().asSequence().associateWith(part::getString) }

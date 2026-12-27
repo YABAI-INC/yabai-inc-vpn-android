@@ -8,15 +8,24 @@ import com.yabaiinc.vpn.engine.WebConnection
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.serialization.SerializationException
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import java.io.IOException
 import java.net.URI
+import java.net.URLDecoder
 
 /**
  * Finds out what Netflix offers at an internet address, and in which country.
  *
- * This is unofficial. To an address it believes is a VPN, Netflix shows only its own productions. Its
- * public title pages say so, and they also name the country the visitor is in, so no account is
- * needed. It does not prove that a video will play.
+ * This is unofficial. To an address it believes is a VPN, Netflix shows only its own productions. There
+ * are two ways to ask:
+ *
+ * - Its public title pages, without an account. They name the country, and give away the addresses that
+ *   are refused to everybody. But most refusals concern only members.
+ * - The question its own player asks about a title, with the user's session. The answer depends on the
+ *   profile, too: Netflix is stricter with some than with others in the same account.
  */
 object Netflix {
     data class Result(val found: Found, /** A trailer on Netflix's own video servers, for a speed test. */ val clip: String = "")
@@ -25,8 +34,9 @@ object Netflix {
     private const val HOST = "www.netflix.com"
     private const val ORIGINAL = 80018499 // A Netflix test clip, available everywhere.
     private val LICENSED = listOf(70143836, 81280792) // Breaking Bad; LEGO Ninjago
+    const val AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     val BROWSER = mapOf(
-        "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "User-Agent" to AGENT,
         "Accept-Language" to "en",
     )
 
@@ -147,4 +157,108 @@ object Netflix {
     }
 
     private val REDIRECTS = listOf(301, 302, 303, 307, 308)
+
+    // -- as a member --------------------------------------------------------
+
+    const val LOGIN = "https://$HOST/login"
+    const val HOME = "https://$HOST"
+    private val INSIDE = listOf("/browse", "/profiles", "/ProfilesGate") // Pages that only members reach.
+    private val SESSION = listOf("NetflixId", "SecureNetflixId") // The cookies that are the whole session.
+    private const val MEMBER = "/nq/website/memberapi/release/"
+    private val PROFILE = Regex("\"profileName\":\"((?:[^\"\\\\]|\\\\.)*)\",\"guid\":\"([A-Z0-9]{20,40})\"")
+    private val ESCAPED = Regex("\\\\(?:x([0-9A-Fa-f]{2})|u([0-9A-Fa-f]{4})|(.))")
+
+    /** Netflix does not know this session any more. */
+    class SignedOut : Exception()
+
+    fun isInside(url: String): Boolean = try {
+        URI(url).run { host == HOST && INSIDE.any { path.orEmpty().startsWith(it) } }
+    } catch (_: java.net.URISyntaxException) { false }
+
+    /** The session in what a browser would send, or nothing if it is not complete. Visitors who are not signed in have one, too. */
+    fun session(cookies: String): Map<String, String> = cookies.split(';').filter { '=' in it }
+        .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim() }.filterKeys(SESSION::contains).takeIf { it.size == SESSION.size }.orEmpty()
+
+    private fun asMember(cookies: Map<String, String>) =
+        BROWSER + mapOf("Accept" to "application/json", "Cookie" to SESSION.joinToString("; ") { "$it=${cookies[it]}" })
+
+    private fun question(title: Int) = "${MEMBER}metadata?movieid=$title"
+
+    /** Whether a member may watch the title that was asked about. Null: no clear answer. */
+    fun readMember(status: Int, body: String): Boolean? {
+        if (status == 401) throw SignedOut()
+        val answer = try { if (status == 200) Json.parseToJsonElement(body) as? JsonObject else null } catch (_: SerializationException) { null }
+        return if (answer?.get("video") is JsonObject) true
+            else if ((answer?.get("name") as? JsonPrimitive)?.content == "PathBoundError") false else null
+    }
+
+    /** Ask as few questions as possible: each is one with the user's account. */
+    internal suspend fun memberSees(ask: suspend (Int) -> Boolean?): Boolean? {
+        val licensed = LICENSED.map { title -> ask(title).also { if (it == true) return true } }
+        // If not even its own title is there, something else is wrong.
+        return if (null in licensed || ask(ORIGINAL) != true) null else false
+    }
+
+    /** Whether a member sees everything through this server, and not only originals. Only on its loop. */
+    suspend fun memberThrough(tunnel: Tunnel, cookies: Map<String, String>): Boolean? {
+        var connection = tunnel.openWebsite(HOST)
+        try {
+            return memberSees { title ->
+                if (!connection.reusable) {
+                    connection.close()
+                    connection = tunnel.openWebsite(HOST)
+                }
+                val page = connection.get(question(title), asMember(cookies))
+                readMember(page.status, page.text)
+            }
+        } finally {
+            connection.close()
+        }
+    }
+
+    /** The same over the phone's current connection. */
+    suspend fun member(cookies: Map<String, String>): Boolean? = try {
+        memberSees { title -> Web.get(HOME + question(title), asMember(cookies), follow = false).let { readMember(it.status, it.text) } }
+    } catch (_: IOException) {
+        null
+    }
+
+    /** The names of an account's profiles, by their number. */
+    fun readProfiles(page: String): Map<String, String> = PROFILE.findAll(page).associate { found ->
+        found.groupValues[2] to ESCAPED.replace(found.groupValues[1]) { part ->
+            val (short, long, other) = part.destructured
+            (short + long).ifEmpty { null }?.toInt(16)?.toChar()?.toString() ?: other
+        }
+    }
+
+    suspend fun profiles(cookies: Map<String, String>): Map<String, String> {
+        repeat(3) { // Large pages of Netflix's sometimes end too early.
+            try {
+                val page = Web.get("$HOME/browse", asMember(cookies) + ("Accept" to "*/*"), follow = false)
+                if (page.status != 200) return emptyMap()
+                readProfiles(page.text).ifEmpty { null }?.let { return it }
+            } catch (_: IOException) {
+            }
+        }
+        return emptyMap()
+    }
+
+    /** The number of the profile that a session is in. */
+    fun profileOf(cookies: Map<String, String>): String =
+        URLDecoder.decode(cookies["NetflixId"].orEmpty(), "UTF-8").split('&').firstOrNull { it.startsWith("pg=") }?.substring(3).orEmpty()
+
+    /** The same session in another profile, as when one is chosen on the website. Null if Netflix did not open it. */
+    suspend fun enter(cookies: Map<String, String>, number: String): Map<String, String>? {
+        val page = try {
+            Web.get("$HOME${MEMBER}profiles/switch?switchProfileGuid=$number", asMember(cookies), follow = false)
+        } catch (_: IOException) {
+            return null
+        }
+        val changed = cookies + page.cookies.filter { (name, value) -> name in SESSION && value.isNotEmpty() }
+        return changed.takeIf { page.status == 200 && profileOf(it) == number }
+    }
+
+    suspend fun signOut(cookies: Map<String, String>) {
+        try { Web.get("$HOME/SignOut", asMember(cookies) + ("Accept" to "*/*"), follow = false) } catch (_: IOException) { }
+    }
 }

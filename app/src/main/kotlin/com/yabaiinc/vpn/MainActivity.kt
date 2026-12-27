@@ -2,16 +2,21 @@ package com.yabaiinc.vpn
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.yabaiinc.vpn.ui.MainScreen
-import com.yabaiinc.vpn.ui.Texts
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as App
@@ -21,9 +26,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        Texts.follow(this)
-        setContent { MainScreen(app, quit = ::finishAndRemoveTask) }
+        app.followLanguage(this)
+        setContent {
+            val screen by app.controller.screen.collectAsState()
+            val dark = when (screen.settings.theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }
+            LaunchedEffect(dark) { // The phone's own icons at the edges must be readable, too.
+                val style = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark }
+                enableEdgeToEdge(style, style)
+            }
+            MainScreen(app, screen, dark, quit = ::finishAndRemoveTask)
+        }
     }
 
     override fun onStart() {

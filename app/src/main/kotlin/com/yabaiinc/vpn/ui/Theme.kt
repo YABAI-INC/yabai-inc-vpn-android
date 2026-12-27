@@ -1,6 +1,5 @@
 package com.yabaiinc.vpn.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
@@ -74,8 +73,7 @@ object Type {
 }
 
 @Composable
-fun Theme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
+fun Theme(dark: Boolean, content: @Composable () -> Unit) {
     val c = if (dark) DARK else LIGHT
     // Material's own parts, such as sheets and dialogs, get the same colours.
     val scheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(

@@ -173,6 +173,19 @@ class FindingTest {
     }
 
     @Test
+    fun `what a member saw comes first, and shared addresses last`() {
+        val servers = Samples.servers("shared", "own", "seen", "refused")
+        fun result(status: String, address: String, speed: Double) =
+            TestResult(status = OK, ping = 100, speed = speed, address = address, services = mapOf("netflix" to Found(status, "JP")))
+        val results = mapOf(
+            servers[0].key to result(FULL, "203.0.113.200", 40.0),
+            servers[1].key to result(FULL, servers[1].ip, 40.0),
+            servers[2].key to result(CONFIRMED, "203.0.113.200", 12.0),
+            servers[3].key to result(ORIGINALS, servers[3].ip, 90.0))
+        assertEquals(listOf("seen", "own", "shared", "refused"), Judge.rank(servers, results, listOf(Services.NETFLIX)).map { it.hostname })
+    }
+
+    @Test
     fun `lists and settings are remembered`() {
         val folder = Files.createTempDirectory("storage").toFile()
         val storage = Storage(folder)

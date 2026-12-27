@@ -11,8 +11,8 @@ android {
         applicationId = "com.yabaiinc.vpn"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
     // The key for releases never belongs into the repository. Without one, the result can be tried
     // out, but not published.
