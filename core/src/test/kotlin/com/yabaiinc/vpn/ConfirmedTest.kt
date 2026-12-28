@@ -55,10 +55,10 @@ class ConfirmedTest {
 
     @Test
     fun `no more is asked than necessary`() = runBlocking {
-        for ((answers, sees) in listOf(listOf(true) to true, listOf(false, true) to true, listOf(false, false, true) to false,
-            listOf(false, false, false) to null, listOf(null, false) to null, listOf(null, true) to true)) {
+        for ((answers, sees) in listOf(listOf(true, true) to true, listOf(false, true, true) to true, listOf(false, false, true) to false,
+            listOf(true, false, false, true) to false, listOf(false, false, false) to null, listOf(null, false) to null, listOf(null, true, true) to true)) {
             val left = ArrayDeque(answers)
-            assertEquals("$answers", sees, Netflix.memberSees { left.removeFirst() })
+            assertEquals("$answers", sees, Netflix.memberSees(settle = 0) { left.removeFirst() })
             assertTrue("$answers", left.isEmpty())
         }
     }

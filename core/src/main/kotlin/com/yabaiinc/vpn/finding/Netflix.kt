@@ -8,6 +8,7 @@ import com.yabaiinc.vpn.engine.WebConnection
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -25,7 +26,9 @@ import java.net.URLDecoder
  * - Its public title pages, without an account. They name the country, and give away the addresses that
  *   are refused to everybody. But most refusals concern only members.
  * - The question its own player asks about a title, with the user's session. The answer depends on the
- *   profile, too: Netflix is stricter with some than with others in the same account.
+ *   profile, too: Netflix is stricter with some than with others in the same account. The first
+ *   time a profile comes from an address, Netflix may say yes, and no a second later. So a yes counts
+ *   only if it is still one after a while.
  */
 object Netflix {
     data class Result(val found: Found, /** A trailer on Netflix's own video servers, for a speed test. */ val clip: String = "")
@@ -192,9 +195,16 @@ object Netflix {
             else if ((answer?.get("name") as? JsonPrimitive)?.content == "PathBoundError") false else null
     }
 
+    private const val SETTLE = 5_000L // Milliseconds until a yes is asked for again.
+
     /** Ask as few questions as possible: each is one with the user's account. */
-    internal suspend fun memberSees(ask: suspend (Int) -> Boolean?): Boolean? {
-        val licensed = LICENSED.map { title -> ask(title).also { if (it == true) return true } }
+    internal suspend fun memberSees(settle: Long = SETTLE, ask: suspend (Int) -> Boolean?): Boolean? {
+        val licensed = LICENSED.map { title ->
+            val first = ask(title)
+            if (first != true) return@map first
+            delay(settle)
+            ask(title).also { if (it == true) return true }
+        }
         // If not even its own title is there, something else is wrong.
         return if (null in licensed || ask(ORIGINAL) != true) null else false
     }
