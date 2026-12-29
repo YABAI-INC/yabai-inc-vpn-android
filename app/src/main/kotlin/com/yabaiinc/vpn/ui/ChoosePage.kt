@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -61,11 +62,13 @@ import androidx.compose.ui.unit.dp
 import com.yabaiinc.vpn.App
 import com.yabaiinc.vpn.Controller
 import com.yabaiinc.vpn.Screen
+import com.yabaiinc.vpn.Updater
 import com.yabaiinc.vpn.finding.Judge
 import com.yabaiinc.vpn.finding.Server
 import com.yabaiinc.vpn.finding.Service
 import com.yabaiinc.vpn.finding.Services
 import com.yabaiinc.vpn.finding.TestResult
+import com.yabaiinc.vpn.finding.UNSURE
 import kotlinx.coroutines.delay
 import java.util.Locale
 
@@ -86,6 +89,7 @@ fun ChoosePage(app: App, screen: Screen, globe: GlobeState, ball: Modifier, high
         @Composable fun Modifier.glide() = animateBounds(this@LookaheadScope, boundsTransform = { _, _ -> tween(320) })
         val inner = if (compact) Alignment.Start else Alignment.CenterHorizontally
         Column(Modifier.fillMaxWidth().heightIn(min = high), Arrangement.spacedBy(12.dp, if (compact) Alignment.Top else Alignment.CenterVertically), inner) {
+            if (screen.settings.checkUpdates) NewVersion(app.updater, Modifier.glide())
             Top(compact, Modifier.fillMaxWidth(),
                 globe = { Globe(globe, Modifier.glide().then(ball)) },
                 controls = {
@@ -108,6 +112,24 @@ fun ChoosePage(app: App, screen: Screen, globe: GlobeState, ball: Modifier, high
     }
     if (picking) CountryList(screen, close = { picking = false }, controller)
     if (editing) ServiceList(screen, close = { editing = false }, controller)
+}
+
+/** Only here and not while connected, as an update ends the connection. */
+@Composable
+private fun NewVersion(updater: Updater, modifier: Modifier) {
+    val state by updater.state.collectAsState()
+    val release = state.release ?: return
+    val c = LocalColors.current
+    val version = "version" to release.version
+    // The gear is at the right of the title.
+    Column(modifier.fillMaxWidth().padding(end = 40.dp).card().padding(16.dp, 12.dp), Arrangement.spacedBy(8.dp)) {
+        val progress = state.progress
+        Text(if (progress == null) tr("Version {version} is available", version) else tr("Downloading version {version}…", version),
+            Modifier.semantics { liveRegion = LiveRegionMode.Polite }, c.text, style = Type.strong)
+        Text(tr(state.problem.ifEmpty { "The app closes while it updates. Open it again afterwards." }), color = if (state.problem.isEmpty()) c.muted else c.bad, style = Type.small)
+        if (progress == null) Push(tr("Update now"), Kind.STRONG, onClick = updater::update)
+        else LinearProgressIndicator({ progress }, Modifier.fillMaxWidth(), c.progress, c.line, StrokeCap.Butt, 0.dp) {}
+    }
 }
 
 /** The globe above the controls, or, if [compact], small and on their left. */
@@ -204,6 +226,10 @@ private fun Results(screen: Screen, wanted: List<Service>, compact: Boolean, con
             Push(tr(if (screen.account == null) "Increase test accuracy" else "Sign in to Netflix again"), Kind.QUIET, onClick = accuracy)
         }
         if (Services.NETFLIX in wanted) ProfileButton(controller, screen)
+        if (screen.limited && !screen.testing && screen.choices.take(AT_ONCE).any { (server, result) ->
+                Services.verdict(Services.NETFLIX, result.services[Services.NETFLIX.key], server.code) == UNSURE }) {
+            Text(tr("The daily limit for checks with your account is used up, so new servers show a “?” for now. You can raise it in the settings."), color = c.muted, style = Type.small)
+        }
         // The rest follows as the user scrolls down to it.
         var shown by remember(screen.settings.country) { mutableIntStateOf(AT_ONCE) }
         LaunchedEffect(scroll, screen.settings.country) {

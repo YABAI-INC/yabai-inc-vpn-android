@@ -57,6 +57,8 @@ data class Settings(
     val firstProfileOnly: Boolean = true,
     /** Ask with the account again after connecting. */
     val accountOnConnect: Boolean = false,
+    /** Say when there is a newer version of this app. */
+    val checkUpdates: Boolean = true,
 ) {
     companion object {
         val ACCOUNT_CHECKS = 1..15

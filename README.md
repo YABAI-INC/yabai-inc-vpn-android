@@ -9,14 +9,17 @@ volunteers of [VPN Gate](https://www.vpngate.net/). No account, nothing to pay, 
   <img src="docs/images/connected.png" width="32%" alt="Connected: the country and address websites see, time and data used, and buttons that open the streaming services">
 </p>
 
-1. **Choose a country.** Its servers are tested in about 10 seconds.
+1. **Choose a country.** Its servers are tested in 10 to 40 seconds.
 2. **Pick a server**, or press **Choose for me**. The best come first, and there are more as you scroll down. You see each
    server's real speed and whether Netflix, Disney+ and Prime Video accept it.
 
 If a server disappears or you leave the Wi-Fi, the app connects again by itself. It needs Android 8 or newer, and speaks
 English, Español, Français, Deutsch, Português (Brasil), 日本語, 한국어, 简体中文 and 繁體中文.
 
-The gear opens the settings: language, light or dark, and Netflix.
+The gear opens the settings: language, light or dark, updates, and Netflix.
+
+When there is a new version, the main screen says so while you are not connected. **Update now** downloads it from GitHub,
+checks it and installs it over the old one; your settings stay. The first time, Android asks you to allow this.
 
 ## Netflix
 

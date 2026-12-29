@@ -74,6 +74,12 @@
   "The server did not accept the user name or password.": "El servidor no aceptó el nombre de usuario o la contraseña.",
   "Could not check whether your address changed.": "No se pudo comprobar si tu dirección cambió.",
   "In many countries": "En muchos países",
+  "Tell me when a new version is available": "Avisarme cuando haya una nueva versión",
+  "Version {version} is available": "La versión {version} está disponible",
+  "Downloading version {version}…": "Descargando la versión {version}…",
+  "The update could not be downloaded. Try again later.": "No se pudo descargar la actualización. Inténtalo más tarde.",
+  "The update could not be started.": "No se pudo iniciar la actualización.",
+  "Update now": "Actualizar ahora",
   "Close": "Cerrar",
   "Connect again:": "Volver a conectar:",
   "Open {name}": "Abrir {name}",
@@ -120,7 +126,9 @@
   "Android did not allow the VPN connection.": "Android no ha permitido la conexión VPN.",
   "Connection problems": "Problemas de conexión",
   "Same as the phone": "Igual que en el teléfono",
-  "You sign in on Netflix's own page. The app does not read your password. It keeps the session on this phone, where other apps cannot read it, and you can sign out in the settings.": "Inicias sesión en la página de Netflix. La aplicación no lee tu contraseña. Guarda la sesión en este teléfono, donde otras aplicaciones no pueden leerla, y puedes cerrarla en los ajustes."
+  "You sign in on Netflix's own page. The app does not read your password. It keeps the session on this phone, where other apps cannot read it, and you can sign out in the settings.": "Inicias sesión en la página de Netflix. La aplicación no lee tu contraseña. Guarda la sesión en este teléfono, donde otras aplicaciones no pueden leerla, y puedes cerrarla en los ajustes.",
+  "The app closes while it updates. Open it again afterwards.": "La aplicación se cierra mientras se actualiza. Ábrela de nuevo después.",
+  "The daily limit for checks with your account is used up, so new servers show a “?” for now. You can raise it in the settings.": "Se ha agotado el límite diario de comprobaciones con tu cuenta, así que los servidores nuevos muestran un «?» por ahora. Puedes aumentarlo en los ajustes."
  },
  "countries": {
   "AE": "Emiratos Árabes Unidos",

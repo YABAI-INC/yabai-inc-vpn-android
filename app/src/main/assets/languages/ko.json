@@ -74,6 +74,12 @@
   "The server did not accept the user name or password.": "사용자 이름 또는 비밀번호가 올바르지 않습니다.",
   "Could not check whether your address changed.": "주소가 바뀌었는지 확인할 수 없습니다.",
   "In many countries": "여러 국가",
+  "Tell me when a new version is available": "새 버전이 나오면 알려 주기",
+  "Version {version} is available": "버전 {version}을(를) 사용할 수 있습니다",
+  "Downloading version {version}…": "버전 {version} 다운로드 중…",
+  "The update could not be downloaded. Try again later.": "업데이트를 다운로드할 수 없습니다. 나중에 다시 시도하세요.",
+  "The update could not be started.": "업데이트를 시작할 수 없습니다.",
+  "Update now": "지금 업데이트",
   "Close": "닫기",
   "Connect again:": "다시 연결:",
   "Open {name}": "{name} 열기",
@@ -120,7 +126,9 @@
   "Android did not allow the VPN connection.": "Android에서 VPN 연결을 허용하지 않았습니다.",
   "Connection problems": "연결 문제",
   "Same as the phone": "휴대전화와 동일",
-  "You sign in on Netflix's own page. The app does not read your password. It keeps the session on this phone, where other apps cannot read it, and you can sign out in the settings.": "넷플릭스 페이지에서 로그인합니다. 앱은 비밀번호를 읽지 않습니다. 로그인 상태는 다른 앱이 읽을 수 없게 이 휴대전화에 저장되며, 설정에서 로그아웃할 수 있습니다."
+  "You sign in on Netflix's own page. The app does not read your password. It keeps the session on this phone, where other apps cannot read it, and you can sign out in the settings.": "넷플릭스 페이지에서 로그인합니다. 앱은 비밀번호를 읽지 않습니다. 로그인 상태는 다른 앱이 읽을 수 없게 이 휴대전화에 저장되며, 설정에서 로그아웃할 수 있습니다.",
+  "The app closes while it updates. Open it again afterwards.": "업데이트하는 동안 앱이 닫힙니다. 끝나면 다시 열어 주세요.",
+  "The daily limit for checks with your account is used up, so new servers show a “?” for now. You can raise it in the settings.": "계정으로 확인할 수 있는 하루 한도를 모두 사용해 새 서버에는 당분간 “?”가 표시됩니다. 한도는 설정에서 늘릴 수 있습니다."
  },
  "countries": {
   "AE": "아랍에미리트",

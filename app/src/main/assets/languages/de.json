@@ -74,6 +74,12 @@
   "The server did not accept the user name or password.": "Der Server hat Benutzername oder Passwort nicht akzeptiert.",
   "Could not check whether your address changed.": "Es ließ sich nicht prüfen, ob sich Ihre Adresse geändert hat.",
   "In many countries": "In vielen Ländern",
+  "Tell me when a new version is available": "Mich benachrichtigen, wenn eine neue Version verfügbar ist",
+  "Version {version} is available": "Version {version} ist verfügbar",
+  "Downloading version {version}…": "Version {version} wird heruntergeladen…",
+  "The update could not be downloaded. Try again later.": "Das Update konnte nicht heruntergeladen werden. Versuchen Sie es später erneut.",
+  "The update could not be started.": "Das Update konnte nicht gestartet werden.",
+  "Update now": "Jetzt aktualisieren",
   "Close": "Schließen",
   "Connect again:": "Erneut verbinden:",
   "Open {name}": "{name} öffnen",
@@ -120,7 +126,9 @@
   "Android did not allow the VPN connection.": "Android hat die VPN-Verbindung nicht erlaubt.",
   "Connection problems": "Verbindungsprobleme",
   "Same as the phone": "Wie auf dem Telefon",
-  "You sign in on Netflix's own page. The app does not read your password. It keeps the session on this phone, where other apps cannot read it, and you can sign out in the settings.": "Sie melden sich auf der Seite von Netflix an. Die App liest Ihr Passwort nicht. Sie bewahrt die Sitzung auf diesem Telefon auf, wo andere Apps sie nicht lesen können, und Sie können sich in den Einstellungen abmelden."
+  "You sign in on Netflix's own page. The app does not read your password. It keeps the session on this phone, where other apps cannot read it, and you can sign out in the settings.": "Sie melden sich auf der Seite von Netflix an. Die App liest Ihr Passwort nicht. Sie bewahrt die Sitzung auf diesem Telefon auf, wo andere Apps sie nicht lesen können, und Sie können sich in den Einstellungen abmelden.",
+  "The app closes while it updates. Open it again afterwards.": "Die App schließt sich während des Updates. Öffnen Sie sie danach wieder.",
+  "The daily limit for checks with your account is used up, so new servers show a “?” for now. You can raise it in the settings.": "Das Tageslimit für Prüfungen mit Ihrem Konto ist erreicht, daher zeigen neue Server vorerst ein „?“. Sie können es in den Einstellungen erhöhen."
  },
  "countries": {
   "AE": "Vereinigte Arabische Emirate",

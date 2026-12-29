@@ -32,7 +32,7 @@ class LiveTest {
             val start = Tunnel.now()
             Tester(wanted, known, 5) { server, result -> results[server.key] = result }.run(servers)
             println("$code: ${servers.size} servers in ${(Tunnel.now() - start) / 1000.0} s: ${results.values.groupingBy { it.status }.eachCount()}")
-            for (server in Judge.rank(servers, results, wanted).take(6)) results.getValue(server.key).let {
+            for (server in Judge.rank(servers, results, wanted).take(15)) results.getValue(server.key).let {
                 println("  ${server.source} ${server.hostname} ${it.ping} ms, ${it.speed} Mbps, sees ${it.address} ${it.country}, " +
                     it.services.map { (key, found) -> "$key=${found.status}/${found.region}" })
             }

@@ -173,6 +173,28 @@ class FindingTest {
     }
 
     @Test
+    fun `the first servers of the list are all timed`() {
+        // As on a real phone: the first nine are slow, and then others nobody had timed took their places.
+        val servers = Samples.servers(*Array(60) { "vpn$it" })
+        val good = Services.MAJOR.associate { it.key to Found(if (it.key == "prime") COUNTRY else FULL, "JP") }
+        fun timed(most: Int = Timing.MOST, speed: (Int) -> Double): Pair<Int, List<Double>> {
+            val results = servers.withIndex().associateTo(HashMap()) { (at, server) -> server.key to TestResult(status = OK, ping = 100 + at, services = good) }
+            val timing = Timing(Services.MAJOR, servers, results)
+            var count = 0
+            while (true) {
+                val server = timing.next(most) ?: break
+                results[server.key] = results.getValue(server.key).copy(speed = speed(count++))
+            }
+            return count to Judge.rank(servers, results, Services.MAJOR).take(Timing.FIRST).map { results.getValue(it.key).speed }
+        }
+        timed { if (it < 9) 1.2 else 8.0 }.let { (count, first) -> assertEquals(21, count); assertTrue("$first", first.all { it == 8.0 }) }
+        assertEquals(12, timed { 20.0 }.first)
+        assertEquals(Timing.MOST, timed { 0.5 }.first) // Phones have to pay for data.
+        assertEquals(Timing.FEW, timed(Timing.FEW) { 0.5 }.first)
+        assertEquals(13, timed { if (it == 0) 0.0 else 20.0 }.first) // The one without a speed does not take a place.
+    }
+
+    @Test
     fun `what a member saw comes first, and shared addresses last`() {
         val servers = Samples.servers("shared", "own", "seen", "refused")
         fun result(status: String, address: String, speed: Double) =

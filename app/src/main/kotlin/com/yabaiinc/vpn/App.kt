@@ -22,6 +22,8 @@ class App : Application() {
         private set
     lateinit var controller: Controller
         private set
+    lateinit var updater: Updater
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -30,6 +32,7 @@ class App : Application() {
         followLanguage(this)
         phone = Phone(this)
         controller = Controller(storage, phone, scope)
+        updater = Updater(this, scope)
         if (storage.settings.noticeAccepted) controller.start()
         scope.launch {
             controller.screen.distinctUntilChangedBy { it.connection?.run { Triple(server.key, phase, country) } }

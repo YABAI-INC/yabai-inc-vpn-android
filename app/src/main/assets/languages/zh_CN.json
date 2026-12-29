@@ -74,6 +74,12 @@
   "The server did not accept the user name or password.": "用户名或密码不正确。",
   "Could not check whether your address changed.": "无法确认您的地址是否已改变。",
   "In many countries": "多个国家/地区",
+  "Tell me when a new version is available": "有新版本时通知我",
+  "Version {version} is available": "版本 {version} 已推出",
+  "Downloading version {version}…": "正在下载版本 {version}…",
+  "The update could not be downloaded. Try again later.": "无法下载更新。请稍后再试。",
+  "The update could not be started.": "无法开始更新。",
+  "Update now": "立即更新",
   "Close": "关闭",
   "Connect again:": "重新连接：",
   "Open {name}": "打开 {name}",
@@ -120,7 +126,9 @@
   "Android did not allow the VPN connection.": "Android 未允许建立 VPN 连接。",
   "Connection problems": "连接问题",
   "Same as the phone": "跟随手机",
-  "You sign in on Netflix's own page. The app does not read your password. It keeps the session on this phone, where other apps cannot read it, and you can sign out in the settings.": "您在 Netflix 自己的页面上登录。应用不会读取您的密码。登录状态保存在这部手机上，其他应用无法读取，您可以在设置中退出登录。"
+  "You sign in on Netflix's own page. The app does not read your password. It keeps the session on this phone, where other apps cannot read it, and you can sign out in the settings.": "您在 Netflix 自己的页面上登录。应用不会读取您的密码。登录状态保存在这部手机上，其他应用无法读取，您可以在设置中退出登录。",
+  "The app closes while it updates. Open it again afterwards.": "更新时应用会关闭。完成后请重新打开。",
+  "The daily limit for checks with your account is used up, so new servers show a “?” for now. You can raise it in the settings.": "今天使用您的账户检查的次数已达上限，因此新服务器暂时显示“?”。您可以在设置中提高上限。"
  },
  "countries": {
   "AE": "阿拉伯联合酋长国",

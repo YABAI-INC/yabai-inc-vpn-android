@@ -41,6 +41,24 @@ OWN = {
         "aplicativos não podem lê-la, e você pode sair nas configurações.",
         "您在 Netflix 自己的页面上登录。应用不会读取您的密码。登录状态保存在这部手机上，其他应用无法读取，您可以在设置中退出登录。",
         "您在 Netflix 自己的頁面上登入。應用程式不會讀取您的密碼。登入狀態儲存在這支手機上，其他應用程式無法讀取，您可以在設定中登出。"),
+    "The app closes while it updates. Open it again afterwards.": (
+        "Die App schließt sich während des Updates. Öffnen Sie sie danach wieder.",
+        "La aplicación se cierra mientras se actualiza. Ábrela de nuevo después.",
+        "L'application se ferme pendant la mise à jour. Rouvrez-la ensuite.",
+        "更新中はアプリが閉じます。終わったらもう一度開いてください。",
+        "업데이트하는 동안 앱이 닫힙니다. 끝나면 다시 열어 주세요.",
+        "O aplicativo fecha durante a atualização. Abra-o novamente depois.",
+        "更新时应用会关闭。完成后请重新打开。",
+        "更新時應用程式會關閉。完成後請重新開啟。"),
+    "The daily limit for checks with your account is used up, so new servers show a “?” for now. You can raise it in the settings.": (
+        "Das Tageslimit für Prüfungen mit Ihrem Konto ist erreicht, daher zeigen neue Server vorerst ein „?“. Sie können es in den Einstellungen erhöhen.",
+        "Se ha agotado el límite diario de comprobaciones con tu cuenta, así que los servidores nuevos muestran un «?» por ahora. Puedes aumentarlo en los ajustes.",
+        "La limite quotidienne de vérifications avec votre compte est atteinte : les nouveaux serveurs affichent un « ? » pour l'instant. Vous pouvez l'augmenter dans les paramètres.",
+        "アカウントでの確認が1日の上限に達したため、新しいサーバーには当面「?」が表示されます。上限は設定で増やせます。",
+        "계정으로 확인할 수 있는 하루 한도를 모두 사용해 새 서버에는 당분간 “?”가 표시됩니다. 한도는 설정에서 늘릴 수 있습니다.",
+        "O limite diário de verificações com sua conta foi atingido, por isso novos servidores mostram um “?” por enquanto. Você pode aumentá-lo nas configurações.",
+        "今天使用您的账户检查的次数已达上限，因此新服务器暂时显示“?”。您可以在设置中提高上限。",
+        "今天使用您的帳戶檢查的次數已達上限，因此新伺服器暫時顯示「?」。您可以在設定中提高上限。"),
     "Try again": (
         "Erneut versuchen", "Volver a intentar", "Réessayer", "再試行", "다시 시도", "Tentar novamente", "重试", "重試"),
 }

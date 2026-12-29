@@ -74,6 +74,12 @@
   "The server did not accept the user name or password.": "ユーザー名またはパスワードが正しくありません。",
   "Could not check whether your address changed.": "アドレスが変わったかどうかを確認できませんでした。",
   "In many countries": "複数の国で提供",
+  "Tell me when a new version is available": "新しいバージョンを通知する",
+  "Version {version} is available": "バージョン{version}を利用できます",
+  "Downloading version {version}…": "バージョン{version}をダウンロードしています…",
+  "The update could not be downloaded. Try again later.": "アップデートをダウンロードできませんでした。後でもう一度お試しください。",
+  "The update could not be started.": "アップデートを開始できませんでした。",
+  "Update now": "今すぐ更新",
   "Close": "閉じる",
   "Connect again:": "再接続：",
   "Open {name}": "{name}を開く",
@@ -120,7 +126,9 @@
   "Android did not allow the VPN connection.": "Android が VPN 接続を許可しませんでした。",
   "Connection problems": "接続の問題",
   "Same as the phone": "スマホの設定に合わせる",
-  "You sign in on Netflix's own page. The app does not read your password. It keeps the session on this phone, where other apps cannot read it, and you can sign out in the settings.": "ログインはNetflixのページで行います。アプリがパスワードを読み取ることはありません。ログイン状態は、ほかのアプリが読めない形でこのスマホに保存され、設定からログアウトできます。"
+  "You sign in on Netflix's own page. The app does not read your password. It keeps the session on this phone, where other apps cannot read it, and you can sign out in the settings.": "ログインはNetflixのページで行います。アプリがパスワードを読み取ることはありません。ログイン状態は、ほかのアプリが読めない形でこのスマホに保存され、設定からログアウトできます。",
+  "The app closes while it updates. Open it again afterwards.": "更新中はアプリが閉じます。終わったらもう一度開いてください。",
+  "The daily limit for checks with your account is used up, so new servers show a “?” for now. You can raise it in the settings.": "アカウントでの確認が1日の上限に達したため、新しいサーバーには当面「?」が表示されます。上限は設定で増やせます。"
  },
  "countries": {
   "AE": "アラブ首長国連邦",

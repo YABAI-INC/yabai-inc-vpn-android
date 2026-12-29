@@ -46,7 +46,7 @@ class ControllerTest {
         val controller = Controller(storage, this, scope, confirmed, this)
 
         override suspend fun collect(report: suspend (String, List<Server>) -> Unit): Boolean { report("vpngate", servers); return true }
-        override suspend fun test(servers: List<Server>, wanted: List<Service>, report: suspend (Server, TestResult) -> Unit) {
+        override suspend fun test(servers: List<Server>, wanted: List<Service>, hurry: () -> Boolean, report: suspend (Server, TestResult) -> Unit) {
             tests++
             for (server in servers) report(server, TestResult(System.currentTimeMillis(), status[server.hostname] ?: OK, 100,
                 wanted.associate { it.key to Found(if (it.key == "prime") COUNTRY else FULL, server.code) }, speeds[server.hostname] ?: 1.0, server.ip, server.code))

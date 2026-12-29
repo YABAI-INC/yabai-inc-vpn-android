@@ -26,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -35,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.yabaiinc.vpn.App
 import com.yabaiinc.vpn.Controller
+import com.yabaiinc.vpn.R
 import com.yabaiinc.vpn.Screen
 import com.yabaiinc.vpn.finding.Netflix
 import com.yabaiinc.vpn.finding.Settings
@@ -51,6 +53,11 @@ fun SettingsSheet(app: App, screen: Screen, close: () -> Unit, accuracy: () -> U
     Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp, 0.dp, 20.dp, 20.dp).navigationBarsPadding(), Arrangement.spacedBy(12.dp)) {
         Choice(tr("Language"), listOf(same) + Texts.LANGUAGES.toList(), app.language) { app.chooseLanguage(it, activity) }
         Choice(tr("Appearance"), listOf(same, "light" to tr("Light"), "dark" to tr("Dark")), screen.settings.theme, controller::chooseTheme)
+        Tick(tr("Tell me when a new version is available"), screen.settings.checkUpdates) { on ->
+            controller.lookForUpdates(on)
+            if (on) app.updater.look()
+        }
+        Text("${stringResource(R.string.app_name)} ${app.updater.version}", color = c.muted, style = Type.small)
         Text("Netflix", Modifier.padding(top = 10.dp).semantics { heading() }, c.text, style = Type.strong)
         val account = screen.account
         Text(when {

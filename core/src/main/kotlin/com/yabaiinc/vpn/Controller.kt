@@ -65,7 +65,8 @@ enum class Event { CONNECTED, LOST, GIVEN_UP }
 /** Everything the controller asks the internet. */
 interface World {
     suspend fun collect(report: suspend (String, List<Server>) -> Unit): Boolean
-    suspend fun test(servers: List<Server>, wanted: List<Service>, report: suspend (Server, TestResult) -> Unit)
+    /** With [hurry], a few good servers are enough. */
+    suspend fun test(servers: List<Server>, wanted: List<Service>, hurry: () -> Boolean, report: suspend (Server, TestResult) -> Unit)
     suspend fun address(seconds: Int, attempts: Int): PublicAddress?
     suspend fun ask(services: List<Service>): Map<String, Found>
 }
@@ -73,10 +74,10 @@ interface World {
 class RealWorld(private val storage: Storage, private val confirmed: Confirmed) : World {
     private val sources = Sources(storage)
     override suspend fun collect(report: suspend (String, List<Server>) -> Unit) = sources.collect(report)
-    override suspend fun test(servers: List<Server>, wanted: List<Service>, report: suspend (Server, TestResult) -> Unit) =
+    override suspend fun test(servers: List<Server>, wanted: List<Service>, hurry: () -> Boolean, report: suspend (Server, TestResult) -> Unit) =
         coroutineScope {
             val list = launch { confirmed.fetch() } // The test looks at it again at its end.
-            Tester(wanted, confirmed, storage.settings.accountChecks, storage.settings.firstProfileOnly, report).run(servers)
+            Tester(wanted, confirmed, storage.settings.accountChecks, storage.settings.firstProfileOnly, hurry, report).run(servers)
             list.cancel()
         }
     override suspend fun address(seconds: Int, attempts: Int) = PublicAddress.now(seconds, attempts)
@@ -127,6 +128,8 @@ data class Screen(
     /** The best servers are being checked with the user's account. */
     val checking: Boolean = false,
     val account: Confirmed.Account? = null,
+    /** It may not be asked about more servers today. */
+    val limited: Boolean = false,
     /** With profile cycling: by address, which profiles work there. */
     val seen: Map<String, List<Pair<String, Boolean?>>> = emptyMap(),
     /** Netflix is asked to open the chosen profiles. */
@@ -161,7 +164,7 @@ class Controller(
     private var testing = listOf<Server>()
     private val tested = HashSet<String>()
     private val attempted = HashSet<String>()
-    private var choosing = false
+    @Volatile private var choosing = false // The test looks at it, too.
     private var testAgain = false
     private var late = false // Servers were added while others were tested.
     private var soon: Job? = null
@@ -220,6 +223,7 @@ class Controller(
             attempted = here.any { it.key in attempted },
             checking = confirmed.checking,
             account = confirmed.account,
+            limited = confirmed.usable != null && confirmed.leftToday(settings.accountChecks) == 0,
             seen = (choices.map { it.second.address } + connection?.takeIf { it.verified }?.address?.ip.orEmpty()).distinct()
                 .associateWith(confirmed::seenBy).filterValues { it.isNotEmpty() },
             entering = entering,
@@ -341,6 +345,8 @@ class Controller(
 
     fun stopAtFirstProfile(on: Boolean) = change { it.copy(firstProfileOnly = on) }
 
+    fun lookForUpdates(on: Boolean) = change { it.copy(checkUpdates = on) }
+
     fun askOnConnect(on: Boolean) = change { it.copy(accountOnConnect = on) }
 
     /** Check with these profiles from now on. Nothing happens if they are the same as before. */
@@ -424,7 +430,7 @@ class Controller(
         val job = scope.launch(start = CoroutineStart.LAZY) {
             val mine = testJob
             try {
-                world.test(testing, wanted) { server, result ->
+                world.test(testing, wanted, { choosing }) { server, result ->
                     withContext(scope.coroutineContext) {
                         if (testJob === mine) {
                             storage.results += server.key to result

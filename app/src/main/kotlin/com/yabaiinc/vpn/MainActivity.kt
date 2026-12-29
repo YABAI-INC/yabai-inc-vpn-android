@@ -41,7 +41,10 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         app.phone.askUser = ::askAll
-        if (app.controller.screen.value.settings.noticeAccepted) app.controller.resumed()
+        val settings = app.controller.screen.value.settings
+        if (settings.noticeAccepted) app.controller.resumed()
+        if (settings.noticeAccepted && settings.checkUpdates) app.updater.look()
+        app.updater.resumed()
     }
 
     override fun onStop() {

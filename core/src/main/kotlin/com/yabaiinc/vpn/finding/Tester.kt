@@ -49,7 +49,9 @@ object Judge {
      * about 2 MB, so it weighs up both a quick answer and real bandwidth.
      */
     fun waitingTime(server: Server, result: TestResult): Double {
-        val speed = result.speed.takeIf { it > 0 } ?: 5.0 // Megabits per second; a cautious guess.
+        // Megabits per second. Most servers turn out to be slow (7 of 9 had less than 2, on 2026-12-28), so
+        // one that nobody has timed does not come before one that is known to do for a video.
+        val speed = result.speed.takeIf { it > 0 } ?: 2.0
         return 8 * (result.ping ?: 1000) / 1000.0 + 16 / speed + if (server.sessions > CROWDED) 1 else 0
     }
 
@@ -61,6 +63,26 @@ object Judge {
             val shared = result.address.isNotEmpty() && result.address != server.ip
             waitingTime(server, result) + MISSING_COST * missing(server, result, wanted) + unsure * (UNSURE_COST + if (shared) SHARED_COST else 0.0)
         }
+}
+
+/** Which server to time next. [results] changes meanwhile. */
+class Timing(private val wanted: List<Service>, private val servers: List<Server>, private val results: Map<String, TestResult>) {
+    private val asked = HashSet<String>()
+
+    /** The best one that has not been timed, or null if the first of the list all are. */
+    fun next(most: Int = MOST): Server? {
+        if (asked.size >= most) return null
+        // One that gave no speed would otherwise keep its place, and nobody would see a better one.
+        val first = Judge.rank(servers, results, wanted).filter { it.key !in asked || results.getValue(it.key).speed > 0 }.take(FIRST)
+        return first.firstOrNull { asked.add(it.key) }
+    }
+
+    companion object {
+        /** As many as fit on two or three screens. */
+        const val FIRST = 12
+        const val MOST = 30 // Each takes about three seconds and up to 10 MB.
+        const val FEW = 9
+    }
 }
 
 /**
@@ -76,6 +98,8 @@ class Tester(
     private val confirmed: Confirmed? = null,
     private val accountChecks: Int = 0,
     private val firstProfileOnly: Boolean = true,
+    /** Whether somebody waits for the first good server, and no longer list is needed. */
+    private val hurry: () -> Boolean = { false },
     /** Twice if the speed follows later. Called on one thread at a time. */
     private val report: suspend (Server, TestResult) -> Unit,
 ) {
@@ -124,29 +148,28 @@ class Tester(
         }
     }
 
-    private suspend fun timeTheBest() = coroutineScope {
-        val queue = ArrayDeque(Judge.rank(open.values.map { it.first }, results, wanted).take(TIMED))
+    /** Until the first servers of the list are all timed. The slow ones go down, and others take their places. */
+    private suspend fun timeTheBest() {
+        val timing = Timing(wanted, open.values.map { it.first }, results)
         var fast = 0
-        val found = CompletableDeferred<Unit>()
-        val workers = List(TIMED_AT_ONCE) {
-            launch {
-                while (true) {
-                    val server = queue.removeFirstOrNull() ?: break
-                    val tunnel = open.getValue(server.key).second
-                    val speed = withContext(tunnel.loop) { measure(tunnel, clips[server.key].orEmpty()) }
-                    tunnel.close()
-                    if (speed == 0.0) continue
-                    val result = results.getValue(server.key).copy(speed = speed)
-                    results[server.key] = result
-                    report(server, result)
-                    if (speed >= FAST && ++fast >= WANTED) found.complete(Unit)
+        coroutineScope {
+            repeat(TIMED_AT_ONCE) {
+                launch {
+                    while (true) {
+                        if (hurry() && fast >= WANTED) break
+                        val server = timing.next(if (hurry()) Timing.FEW else Timing.MOST) ?: break
+                        val tunnel = open.getValue(server.key).second
+                        val speed = withContext(tunnel.loop) { measure(tunnel, clips[server.key].orEmpty()) }
+                        tunnel.close()
+                        if (speed == 0.0) continue
+                        val result = results.getValue(server.key).copy(speed = speed)
+                        results[server.key] = result
+                        report(server, result)
+                        if (speed >= FAST) fast++
+                    }
                 }
             }
         }
-        val everything = launch { workers.joinAll(); found.complete(Unit) }
-        found.await()
-        workers.forEach { it.cancel() }
-        everything.cancel()
     }
 
     private suspend fun one(server: Server) {
@@ -180,6 +203,7 @@ class Tester(
         val account = known.usable ?: return
         if (Services.NETFLIX !in wanted) return
         var left = minOf(accountChecks, known.leftToday(accountChecks))
+        var tries = left + MORE_TRIES // One that does not answer is no question with the account.
         var sure = 0
         try {
             for (server in Judge.rank(servers, results, wanted)) {
@@ -189,16 +213,16 @@ class Tester(
                 val settled = known.settled(result.address)
                 if (settled && answer == CONFIRMED) sure++
                 if (sure >= WANTED || left <= 0) return
-                if (answer != UNSURE && answer != CONFIRMED || settled || result.address.isEmpty()) continue
-                left--
+                if (answer != UNSURE && answer != CONFIRMED || settled) continue
+                if (tries-- == 0) return
                 known.checking = true
                 report(server, result) // So that the user sees what is going on.
-                val sees = membersSee(server, account, known.toAsk(result.address))
-                if (sees.isNotEmpty()) {
-                    for ((number, works) in sees) known.learn(result.address, works, number)
-                    change(server, known.apply(result.address, FULL))
-                    if (known.ownSees(result.address) == true) sure++
-                }
+                val (address, sees) = membersSee(server, account, result.address) ?: continue
+                left--
+                for ((number, works) in sees) known.learn(address, works, number)
+                results[server.key] = results.getValue(server.key).copy(address = address)
+                change(server, known.apply(address, FULL))
+                if (known.ownSees(address) == true) sure++
                 delay(PAUSE)
             }
         } catch (_: Netflix.SignedOut) {
@@ -208,17 +232,21 @@ class Tester(
         }
     }
 
-    /** Whether this server works with these profiles. Those without a clear answer are left out. */
-    private suspend fun membersSee(server: Server, account: Confirmed.Account, numbers: List<String>): Map<String, Boolean> {
+    /**
+     * The address of this server, and whether it works with the profiles that have not seen it. Those without
+     * a clear answer are left out. Null: nobody was asked. A server that was just left often has no place at
+     * once, so it gets two chances.
+     */
+    private suspend fun membersSee(server: Server, account: Confirmed.Account, before: String): Pair<String, Map<String, Boolean>>? {
         val seen = LinkedHashMap<String, Boolean>()
-        val tunnel = Tunnel(server.profile)
+        val tunnel = enter(server) ?: run { delay(PAUSE); enter(server) } ?: return null
+        var address = before
         try {
-            var opened = false
-            for (number in numbers) {
+            // The first look around may have been too short to learn it.
+            if (address.isEmpty()) address = withTimeoutOrNull(SECONDS * 1000L) { withContext(tunnel.loop) { where(tunnel) } }?.ip ?: return null
+            for (number in confirmed!!.toAsk(address)) {
                 val cookies = account.session(number) ?: continue
-                val done = withTimeoutOrNull((SECONDS + 6) * 1000L) {
-                    if (!opened) tunnel.open()
-                    opened = true
+                val done = withTimeoutOrNull(MEMBER_SECONDS * 1000L) {
                     withContext(tunnel.loop) { Netflix.memberThrough(tunnel, cookies) }?.let { seen[number] = it }
                     true
                 }
@@ -228,7 +256,19 @@ class Tester(
         } finally {
             tunnel.close()
         }
-        return seen
+        return address to seen
+    }
+
+    private suspend fun enter(server: Server): Tunnel? {
+        val tunnel = Tunnel(server.profile)
+        var inside = false
+        try {
+            inside = withTimeoutOrNull(SECONDS * 1000L) { tunnel.open(); true } == true
+        } catch (_: TunnelError) {
+        } finally {
+            if (!inside) tunnel.close()
+        }
+        return tunnel.takeIf { inside }
     }
 
     private suspend fun use(server: Server): TestResult {
@@ -308,13 +348,14 @@ class Tester(
     companion object {
         private const val NETFLIX = "netflix"
         private const val PAUSE = 1000L // Between two servers that are checked with the user's account.
+        private const val MORE_TRIES = 5
+        private const val MEMBER_SECONDS = 20 // For each profile. A no takes five questions and two pauses of five seconds.
         private const val PARALLEL = 64
         private const val SECONDS = 8
         private const val RETRIES = 4
         private const val SETTLED = 5000 // By then, every server worth choosing has been checked.
         private const val MOST_ROUNDS = 3.0 // Enough for a long list to choose from.
         private const val PROMISING = 24 // With this many good ones there is no need to wait for more.
-        private const val TIMED = 9
         private const val TIMED_AT_ONCE = 3 // More would compete for the user's own bandwidth.
         private const val WANTED = 3
         private const val FAST = 10 // Look for three servers with at least 10 megabits per second.
