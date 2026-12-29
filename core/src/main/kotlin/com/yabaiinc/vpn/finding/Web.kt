@@ -40,7 +40,7 @@ object Web {
         connection.readTimeout = seconds * 1000
         connection.instanceFollowRedirects = follow
         connection.useCaches = false
-        connection.setRequestProperty("User-Agent", "YABAI-INC-VPN")
+        connection.setRequestProperty("User-Agent", "YABAI-NET-VPN")
         // A connection kept from before would go around the VPN, and show the wrong address.
         connection.setRequestProperty("Connection", "close")
         headers.forEach(connection::setRequestProperty)

@@ -314,4 +314,24 @@ class ControllerTest {
         assertEquals(now, storage.settings)
         assertEquals(listOf("dark", "ja", 15, false), listOf(now.theme, now.language, now.accountChecks, now.shareChecks))
     }
+
+    @Test
+    fun `another choice of profiles tests again, and the screen says which of them work`() = run {
+        fun session(number: String) = mapOf("NetflixId" to "pg%3D$number", "SecureNetflixId" to "x")
+        confirmed.signedIn(session("A"), "Ann", mapOf("A" to "Ann", "B" to "Bob"))
+        confirmed.useProfiles(listOf("A", "B"), true) { _, number -> session(number) }
+        started()
+        see("tested") { it.choices.size >= 3 && !it.testing }
+        assertEquals(emptyMap<String, Any>(), controller.screen.value.seen)
+        controller.useProfiles(listOf("B", "A"), true) // The same ones.
+        assertFalse(controller.screen.value.entering)
+        val address = servers.first { it.hostname == "one" }.ip
+        confirmed.learn(address, true, "B")
+        controller.useProfiles(listOf("B"), false) // Its session is known, so Netflix is not asked.
+        see("tested again") { tests == 2 && !it.testing && !it.entering && it.account?.names == listOf("Bob") }
+        controller.useProfiles(listOf("A", "B"), true)
+        val screen = see("both") { tests == 3 && !it.testing && it.account?.cycling == true && it.seen.isNotEmpty() }
+        assertEquals(mapOf(address to listOf("Bob" to true, "Ann" to null)), screen.seen)
+        assertTrue(screen.notOpened.isEmpty())
+    }
 }

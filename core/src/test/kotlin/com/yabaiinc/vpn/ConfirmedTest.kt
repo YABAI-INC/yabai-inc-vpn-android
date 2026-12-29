@@ -24,12 +24,13 @@ class ConfirmedTest {
     private val storage = Storage(folder, Turned)
     private val here = "198.51.100.7"
     private var answer = """{"checks": []}"""
+    private var status = 200
     private val posts = CopyOnWriteArrayList<String>()
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
         createContext("/v1/checks") { exchange ->
             if (exchange.requestMethod == "POST") posts += exchange.requestBody.readBytes().decodeToString()
             val body = answer.toByteArray()
-            exchange.sendResponseHeaders(200, body.size.toLong())
+            exchange.sendResponseHeaders(status, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
         }
         start()
@@ -175,5 +176,134 @@ class ConfirmedTest {
         assertEquals(3, known.leftToday(2))
         repeat(20) { known.learn("198.51.100.$it", true) }
         assertEquals(0, known.leftToday(2))
+    }
+
+    // -- several profiles ---------------------------------------------------
+
+    private fun session(number: String) = mapOf("NetflixId" to "v%3D3%26pg%3D$number%26ch%3Dx", "SecureNetflixId" to "secret-$number")
+    private val names = mapOf("A" to "Ann", "B" to "Bob", "C" to "Cat")
+    private val entered = ArrayList<String>()
+    private val enter: suspend (Map<String, String>, String) -> Map<String, String>? = { _, number -> entered += number; session(number).takeIf { number != "C" } }
+
+    private fun cycling(vararg chosen: String) = runBlocking {
+        known.signedIn(session("A"), "Ann", names)
+        known.useProfiles(chosen.toList(), true, enter)
+    }
+
+    @Test
+    fun `another profile takes the place of the first, and each session is kept`() = runBlocking {
+        known.signedIn(session("A"), "Ann", names)
+        known.learn(here, false)
+        assertEquals(true to emptyList<String>(), known.useProfiles(listOf("B"), false, enter))
+        assertEquals("Bob" to listOf("B"), known.usable!!.run { profile to asked })
+        assertEquals(session("B"), known.usable!!.cookies)
+        assertEquals(0L, known.usable!!.strict) // That was the other profile.
+        assertNull(known.look(here)) // What another profile saw says nothing about this one.
+        known.useProfiles(listOf("A"), false, enter)
+        assertEquals(listOf("B"), entered) // Netflix need not open the first again.
+        assertEquals(false, known.look(here))
+        val again = Confirmed(storage, "").usable!!
+        assertEquals(session("A") to session("B"), again.cookies to again.session("B"))
+        assertFalse(folder.walk().filter { it.isFile }.any { "secret-" in it.readText() })
+    }
+
+    @Test
+    fun `a locked profile is left out and named, and alone changes nothing`() = runBlocking {
+        assertEquals(true to listOf("Cat"), cycling("A", "B", "C"))
+        assertEquals(listOf("Ann", "Bob"), known.usable!!.names)
+        assertEquals(false to listOf("Cat"), known.useProfiles(listOf("C"), false, enter))
+        assertEquals(false to listOf("Cat"), known.useProfiles(listOf("A", "B", "C"), true, enter)) // So nothing is tested again.
+        assertEquals(listOf("Ann", "Bob"), known.usable!!.names)
+    }
+
+    @Test
+    fun `whoever signs out meanwhile stays signed out`() = runBlocking {
+        known.signedIn(session("A"), "Ann", names)
+        assertFalse(known.useProfiles(listOf("B"), false) { _, number -> known.signOut(); session(number) }.first)
+        assertFalse(known.refreshProfiles { known.signOut(); names })
+        assertNull(known.account)
+    }
+
+    @Test
+    fun `a server is good if one of the profiles works there`() = runBlocking {
+        cycling("A", "B")
+        assertEquals(emptyList<Any>(), known.seenBy(here))
+        assertEquals(listOf("A", "B"), known.toAsk(here))
+        known.learn(here, false, "A")
+        assertEquals(FULL, known.apply(here, FULL)) // Not known for all.
+        assertFalse(known.settled(here))
+        assertEquals(listOf("Ann" to false, "Bob" to null), known.seenBy(here))
+        known.learn(here, true, "B")
+        assertEquals(CONFIRMED, known.apply(here, FULL))
+        assertTrue(known.settled(here))
+        known.learn(here, false, "B")
+        assertEquals(ORIGINALS, known.apply(here, FULL))
+        assertEquals(9, known.leftToday(2)) // One server, however many profiles.
+    }
+
+    @Test
+    fun `all profiles are asked only if the user wants that`() = runBlocking {
+        cycling("A", "B")
+        known.learn(here, true, "A")
+        assertTrue(known.settled(here))
+        storage.settings = storage.settings.copy(firstProfileOnly = false)
+        assertFalse(known.settled(here))
+        assertEquals(listOf("B"), known.toAsk(here))
+    }
+
+    @Test
+    fun `with several profiles, what others were refused is no answer`() = runBlocking {
+        answer = """{"checks": [["netflix","$here",0,5], ["netflix","198.51.100.8",1,5]]}"""
+        known.fetch()
+        cycling("A", "B")
+        assertEquals(FULL to CONFIRMED, known.apply(here, FULL) to known.apply("198.51.100.8", FULL))
+        assertFalse(known.settled("198.51.100.8")) // It does not say with which of them.
+    }
+
+    @Test
+    fun `only the main profile tells others, but all is remembered`() = runBlocking {
+        cycling("A", "B")
+        known.learn(here, false, "B")
+        known.finish(share = true)
+        assertTrue(posts.isEmpty())
+        assertEquals(listOf("A"), Confirmed(storage, "").toAsk(here))
+    }
+
+    @Test
+    fun `after connecting the account is asked only if the user wants that`() = runBlocking {
+        cycling("A", "B")
+        val asked = java.util.Collections.synchronizedList(ArrayList<String>())
+        val ask: suspend (Map<String, String>) -> Boolean? = { cookies -> asked += Netflix.profileOf(cookies); Netflix.profileOf(cookies) == "B" }
+        assertEquals(FULL, known.overConnection(here, FULL, ask) { true })
+        assertTrue(asked.isEmpty())
+        storage.settings = storage.settings.copy(accountOnConnect = true)
+        assertEquals(FULL, known.overConnection(here, FULL, ask) { false }) // It was about another connection.
+        assertEquals(CONFIRMED, known.overConnection(here, FULL, ask) { true })
+        assertEquals(listOf("Ann" to false, "Bob" to true), known.seenBy(here))
+        known.overConnection("198.51.100.8", FULL, { throw Netflix.SignedOut() }) { true }
+        assertNull(known.usable)
+    }
+
+    @Test
+    fun `an account saved by an earlier version still works`() {
+        val old = """{"cookies":{"NetflixId":"v%3D3%26pg%3DA%26ch%3Dx","SecureNetflixId":"s"},"profile":"Ann","strict":5}"""
+        folder.resolve("account").writeText(java.util.Base64.getEncoder().encodeToString(Turned.lock(old.toByteArray())))
+        folder.resolve("checks.json").writeText("""[{"address":"$here","works":true,"time":${System.currentTimeMillis()}}]""")
+        val again = Confirmed(storage, "")
+        assertEquals(listOf("Ann"), again.usable!!.names)
+        assertEquals(true, again.look(here))
+    }
+
+    @Test
+    fun `what an offline list did not take is sent once it answers`() = runBlocking {
+        status = 503
+        answer = "<html>"
+        known.learn(here, false)
+        known.finish(share = true)
+        status = 200
+        posts.clear()
+        known.finish(share = true)
+        known.finish(share = true)
+        assertTrue(posts.single().contains(here))
     }
 }

@@ -1,8 +1,8 @@
-# YABAI-INC VPN for Android
+# YABAI-NET VPN for Android
 
 See the internet as it looks in another country. A free and simple app that finds working servers for you, mostly from the
 volunteers of [VPN Gate](https://www.vpngate.net/). No account, nothing to pay, no advertising. It is the simple view of
-[YABAI-INC VPN](https://github.com/YABAI-INC/yabai-inc-vpn) for Windows, Linux and Mac, on a phone.
+[YABAI-NET VPN](https://github.com/YABAI-INC/yabai-inc-vpn) for Windows, Linux and Mac, on a phone.
 
 <p align="center">
   <img src="docs/images/choose.png" width="32%" alt="The main screen: choose a country, and its best servers are listed with their speed and the streaming services they work with">
@@ -29,6 +29,11 @@ up to 5 of the best servers with your account, one after another. You can choose
 phone until you sign out. Netflix's terms do not allow automated access and it may put an account on hold, so a low number
 is safer.
 
+Netflix refuses different servers to different profiles. The **Netflix profile** button changes the profile without signing in
+again. With **Profile cycling**, you tick several: if Netflix refuses one on a server, the app tries the next, and the server
+counts as working when one does. Tap the marks below a server to see which profiles work there. Each profile means more
+questions from your account, so tick only those you use. Profiles locked with a PIN cannot be used.
+
 > **Volunteers run these servers.** They can see which sites you visit, and many keep logs. Do not use them for banking
 > or anything private, and follow the law where you live.
 
@@ -36,7 +41,7 @@ is safer.
 
 While connected, everything goes through the VPN, and IPv6 is blocked. If the connection is lost for good, your phone goes
 back to its normal connection. To prevent that too, open Android's *Settings → Network & internet → VPN*, press the gear
-beside YABAI-INC VPN, and turn on **Always-on VPN** and **Block connections without VPN**.
+beside YABAI-NET VPN, and turn on **Always-on VPN** and **Block connections without VPN**.
 
 ## Build it
 

@@ -69,7 +69,7 @@ fun Accuracy(app: App, screen: Screen, close: () -> Unit) {
                 problem = tr("Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.")
                 step = if (profiles.size > 1) Step.PROFILE else Step.EXPLAIN
             } else {
-                withContext(Dispatchers.IO) { app.controller.confirmed.signedIn(opened, profiles.getValue(number)) }
+                withContext(Dispatchers.IO) { app.controller.confirmed.signedIn(opened, profiles.getValue(number), profiles) }
                 app.controller.accountChanged()
                 close()
             }
@@ -114,11 +114,11 @@ fun Accuracy(app: App, screen: Screen, close: () -> Unit) {
                     }
                 }
                 else -> {
-                    Text(tr("Netflix refuses many VPN servers only after you sign in. The usual tests run without an account, so they cannot see that. If you sign in, the app also checks the best servers with your account."), color = c.text, style = Type.body)
+                    Text(tr("Netflix refuses many VPN servers only once you are signed in. The usual tests run without an account, so they cannot detect this. If you sign in, the app also checks the best servers with your account."), color = c.text, style = Type.body)
                     Text(tr("You sign in on Netflix's own page. The app does not read your password. It keeps the session on this phone, where other apps cannot read it, and you can sign out in the settings."), color = c.muted, style = Type.small)
-                    Text(tr("At your own risk: Netflix's terms do not allow automated access, and Netflix may put an account on hold. It does not say how many checks are too many, so a low number is safer."), color = c.text, style = Type.body)
+                    Text(tr("Use at your own risk: Netflix's terms do not allow automated access, and Netflix may suspend your account. It does not say how many checks are too many, so a low number is safer."), color = c.text, style = Type.body)
                     AccountChecks(app.controller, screen.settings)
-                    Text(tr("Only the servers' addresses and whether they work are shared. Nothing about you or your account."), color = c.muted, style = Type.small)
+                    Text(tr("Only the servers' addresses and whether they work are shared, nothing about you or your account."), color = c.muted, style = Type.small)
                     Push(tr("Sign in…"), Kind.CHOOSE, Modifier.fillMaxWidth()) { problem = ""; step = Step.SIGN_IN }
                 }
             }

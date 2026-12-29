@@ -74,6 +74,7 @@ fun MainScreen(app: App, screen: Screen, dark: Boolean, quit: () -> Unit) = Them
         AnimatedVisibility(accuracy, enter = fadeIn(tween(200)), exit = fadeOut(tween(160))) { Accuracy(app, screen) { accuracy = false } }
     }
     if (settings) SettingsSheet(app, screen, close = { settings = false }) { accuracy = true }
+    NotOpened(app.controller, screen)
     if (!screen.settings.noticeAccepted) Notice(accept = { app.controller.acceptNotice(); app.controller.start() }, quit)
 }
 

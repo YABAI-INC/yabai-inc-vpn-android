@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -183,14 +184,14 @@ private val NAMES = mapOf(FULL to N_("Likely works"), COUNTRY to N_("Right count
     WRONG_COUNTRY to N_("Wrong country"), UNCONFIRMED to N_("Country unknown"), BLOCKED to N_("Blocked"), ERROR to N_("Test failed"),
     CONFIRMED to N_("Works"), UNSURE to N_("May work"))
 private val MEANINGS = mapOf(
-    FULL to N_("The service accepts this server. That is no promise that a video plays."),
-    COUNTRY to N_("The service shows this country, but only says whether it accepts a VPN when a video starts."),
+    FULL to N_("The service accepts this server, but videos may still not play."),
+    COUNTRY to N_("The service sees the right country. It checks for VPNs only when a video starts."),
     ORIGINALS to N_("The service has recognised the VPN and offers only its own titles."),
     WRONG_COUNTRY to N_("The service sees another country."),
     BLOCKED to N_("The service has recognised the VPN and refuses it."),
     ERROR to N_("The service gave no clear answer."),
     CONFIRMED to N_("Checked with a signed-in account: everything is available."),
-    UNSURE to N_("Accepted without signing in, but Netflix refuses many such servers once you sign in. “Increase test accuracy” finds out."))
+    UNSURE to N_("Accepted without signing in, but Netflix refuses many such servers once you are signed in. Use “Increase test accuracy” to check."))
 
 /** Marks a text that is translated later, when it is shown. */
 private fun N_(text: String) = text
@@ -226,21 +227,28 @@ private fun Pairs(modifier: Modifier, content: @Composable () -> Unit) = Layout(
     }
 }
 
-/** What each service said, as short marks or as a small table. A tap explains them. */
+/**
+ * What each service said, as short marks or as a small table. A tap explains them. [seen] is what each Netflix
+ * profile saw, if there are several; Netflix is then underlined, as there is more to read.
+ */
 @Composable
-fun Verdicts(found: Map<String, Found>, country: String, table: Boolean, modifier: Modifier = Modifier) {
+fun Verdicts(found: Map<String, Found>, country: String, table: Boolean, modifier: Modifier = Modifier, seen: List<Pair<String, Boolean?>> = emptyList()) {
     val all = verdicts(found, country)
     if (all.isEmpty()) return
     val c = LocalColors.current
+    val unasked = tr("not checked")
+    val working = seen.filter { it.second == true }.joinToString { it.first }
+    fun line(one: Verdict) = if (seen.isNotEmpty() && one.service === Services.NETFLIX) TextDecoration.Underline else null
     var explained by remember { mutableStateOf(false) }
     val touch = modifier.clip(SQUARE).clickable(onClickLabel = tr("Streaming services")) { explained = true }
     if (table) Pairs(touch.padding(8.dp, 4.dp)) {
         for (one in all) {
-            Text(one.service.name, style = Type.small, color = c.muted)
-            Text("${one.mark}  ${one.name}", style = Type.small, color = one.shade(c))
+            Text(one.service.name, style = Type.small, color = c.muted, textDecoration = line(one))
+            // With the profile to watch with.
+            Text("${one.mark}  ${one.name}" + if (one.kind == CONFIRMED && line(one) != null && working.isNotEmpty()) " ($working)" else "", style = Type.small, color = one.shade(c))
         }
     } else FlowRow(touch, Arrangement.spacedBy(14.dp), Arrangement.spacedBy(2.dp)) {
-        all.forEach { Text("${it.mark} ${it.service.name}", Modifier.semantics { contentDescription = "${it.service.name}: ${it.name}" }, it.shade(c), style = Type.small) }
+        all.forEach { Text("${it.mark} ${it.service.name}", Modifier.semantics { contentDescription = "${it.service.name}: ${it.name}" }, it.shade(c), style = Type.small, textDecoration = line(it)) }
     }
     if (explained) AlertDialog({ explained = false }, { TextButton({ explained = false }) { Text(tr("Close")) } },
         title = { Text(tr("Streaming services")) },
@@ -249,6 +257,8 @@ fun Verdicts(found: Map<String, Found>, country: String, table: Boolean, modifie
                 for (one in all) Column {
                     Row { Text(one.service.name, style = Type.strong, color = c.text); Spacer(Modifier.width(10.dp)); Text("${one.mark} ${one.name}", style = Type.small, color = one.shade(c)) }
                     MEANINGS[one.kind]?.let { Text(tr(it), style = Type.small, color = c.muted) }
+                    if (line(one) != null) for ((name, works) in seen) Text(when (works) { true -> "✓  $name"; false -> "✕  $name"; null -> "–  $name ($unasked)" },
+                        Modifier.padding(top = 4.dp), when (works) { true -> c.good; false -> c.bad; null -> c.muted }, style = Type.small)
                 }
             }
         })

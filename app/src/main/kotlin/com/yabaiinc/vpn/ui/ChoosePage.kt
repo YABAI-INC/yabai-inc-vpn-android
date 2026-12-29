@@ -166,7 +166,7 @@ private fun message(screen: Screen): String {
     return when {
         screen.choosing -> tr("Finding the best server for you…")
         screen.checking -> tr("Checking the best servers with your Netflix account…")
-        screen.testing -> if (screen.good > 0) tr("Testing servers in {country}… Good ones so far: {n}", "country" to place, "n" to screen.good)
+        screen.testing -> if (screen.good > 0) tr("Testing servers in {country}… Good servers so far: {n}", "country" to place, "n" to screen.good)
             else tr("Testing servers in {country}. This takes about 10 seconds.", "country" to place)
         screen.problem.isNotEmpty() -> tr(screen.problem)
         screen.countries.isEmpty() -> tr(if (screen.loading) "Loading servers…" else "The server list could not be loaded. Check your internet connection.")
@@ -203,6 +203,7 @@ private fun Results(screen: Screen, wanted: List<Service>, compact: Boolean, con
         if (screen.choices.isNotEmpty() && Services.NETFLIX in wanted && screen.account?.ended != false) {
             Push(tr(if (screen.account == null) "Increase test accuracy" else "Sign in to Netflix again"), Kind.QUIET, onClick = accuracy)
         }
+        if (Services.NETFLIX in wanted) ProfileButton(controller, screen)
         // The rest follows as the user scrolls down to it.
         var shown by remember(screen.settings.country) { mutableIntStateOf(AT_ONCE) }
         LaunchedEffect(scroll, screen.settings.country) {
@@ -211,7 +212,7 @@ private fun Results(screen: Screen, wanted: List<Service>, compact: Boolean, con
             }
         }
         for ((server, result) in screen.choices.take(shown)) key(server.key) {
-            ServerCard(server, result, wanted, !screen.testing, server.key in screen.settings.favourites, controller)
+            ServerCard(server, result, wanted, screen.seen[result.address].orEmpty(), !screen.testing, server.key in screen.settings.favourites, controller)
         }
         if (screen.testing) repeat(Controller.CHOICES - screen.choices.size) { Waiting() }
     }
@@ -224,7 +225,7 @@ private fun speed(result: TestResult) = tr("{speed} Mbps", "speed" to String.for
 
 /** One server to choose, described by what matters to a viewer. */
 @Composable
-private fun ServerCard(server: Server, result: TestResult, wanted: List<Service>, ready: Boolean, favourite: Boolean, controller: Controller) {
+private fun ServerCard(server: Server, result: TestResult, wanted: List<Service>, seen: List<Pair<String, Boolean?>>, ready: Boolean, favourite: Boolean, controller: Controller) {
     val c = LocalColors.current
     val title = if (result.speed > 0) tr(when {
         result.speed >= 25 -> "Very fast"
@@ -239,7 +240,7 @@ private fun ServerCard(server: Server, result: TestResult, wanted: List<Service>
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-                Verdicts(wanted.mapNotNull { service -> result.services[service.key]?.let { service.key to it } }.toMap(), server.code, table = false)
+                Verdicts(wanted.mapNotNull { service -> result.services[service.key]?.let { service.key to it } }.toMap(), server.code, table = false, seen = seen)
                 Text(listOfNotNull(result.ping?.let { tr("{ping} ms", "ping" to it) }, server.hostname, if (server.sessions > Judge.CROWDED) tr("busy") else null)
                     .joinToString("  ·  "), color = c.muted, style = Type.small)
             }

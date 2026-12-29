@@ -53,6 +53,10 @@ data class Settings(
     val accountChecks: Int = 5,
     /** Tell others which of them work. */
     val shareChecks: Boolean = true,
+    /** With profile cycling: whether one profile that works is enough, or all are asked. */
+    val firstProfileOnly: Boolean = true,
+    /** Ask with the account again after connecting. */
+    val accountOnConnect: Boolean = false,
 ) {
     companion object {
         val ACCOUNT_CHECKS = 1..15

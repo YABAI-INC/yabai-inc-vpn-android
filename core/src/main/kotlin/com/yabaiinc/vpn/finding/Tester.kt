@@ -75,6 +75,7 @@ class Tester(
     /** What members saw, and the account to see more with. */
     private val confirmed: Confirmed? = null,
     private val accountChecks: Int = 0,
+    private val firstProfileOnly: Boolean = true,
     /** Twice if the speed follows later. Called on one thread at a time. */
     private val report: suspend (Server, TestResult) -> Unit,
 ) {
@@ -170,7 +171,10 @@ class Tester(
         report(server, changed)
     }
 
-    /** Check the best few with the user's account, one after another, until enough are sure to work. */
+    /**
+     * Check the best few with the user's account, one after another, until enough are sure to work. With
+     * several profiles, each server is asked until one of them works, or if the user prefers that, for all.
+     */
     private suspend fun askAsMember(servers: List<Server>) {
         val known = confirmed ?: return
         val account = known.usable ?: return
@@ -182,17 +186,18 @@ class Tester(
                 correct(server) // Another server with the same address was asked.
                 val result = results.getValue(server.key)
                 val answer = Services.verdict(Services.NETFLIX, result.services[NETFLIX], server.code)
-                if (answer == CONFIRMED) sure++
+                val settled = known.settled(result.address)
+                if (settled && answer == CONFIRMED) sure++
                 if (sure >= WANTED || left <= 0) return
-                if (answer != UNSURE || result.address.isEmpty()) continue
+                if (answer != UNSURE && answer != CONFIRMED || settled || result.address.isEmpty()) continue
                 left--
                 known.checking = true
                 report(server, result) // So that the user sees what is going on.
-                val sees = memberSees(server, account.cookies)
-                if (sees != null) {
-                    known.learn(result.address, sees)
-                    change(server, if (sees) CONFIRMED else ORIGINALS)
-                    if (sees) sure++
+                val sees = membersSee(server, account, known.toAsk(result.address))
+                if (sees.isNotEmpty()) {
+                    for ((number, works) in sees) known.learn(result.address, works, number)
+                    change(server, known.apply(result.address, FULL))
+                    if (known.ownSees(result.address) == true) sure++
                 }
                 delay(PAUSE)
             }
@@ -203,18 +208,27 @@ class Tester(
         }
     }
 
-    private suspend fun memberSees(server: Server, cookies: Map<String, String>): Boolean? {
+    /** Whether this server works with these profiles. Those without a clear answer are left out. */
+    private suspend fun membersSee(server: Server, account: Confirmed.Account, numbers: List<String>): Map<String, Boolean> {
+        val seen = LinkedHashMap<String, Boolean>()
         val tunnel = Tunnel(server.profile)
         try {
-            return withTimeoutOrNull((SECONDS + 6) * 1000L) {
-                tunnel.open()
-                withContext(tunnel.loop) { Netflix.memberThrough(tunnel, cookies) }
+            var opened = false
+            for (number in numbers) {
+                val cookies = account.session(number) ?: continue
+                val done = withTimeoutOrNull((SECONDS + 6) * 1000L) {
+                    if (!opened) tunnel.open()
+                    opened = true
+                    withContext(tunnel.loop) { Netflix.memberThrough(tunnel, cookies) }?.let { seen[number] = it }
+                    true
+                }
+                if (done == null || seen[number] == true && firstProfileOnly) break
             }
         } catch (_: TunnelError) {
-            return null
         } finally {
             tunnel.close()
         }
+        return seen
     }
 
     private suspend fun use(server: Server): TestResult {

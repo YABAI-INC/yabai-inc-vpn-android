@@ -76,7 +76,7 @@ class RealWorld(private val storage: Storage, private val confirmed: Confirmed) 
     override suspend fun test(servers: List<Server>, wanted: List<Service>, report: suspend (Server, TestResult) -> Unit) =
         coroutineScope {
             val list = launch { confirmed.fetch() } // The test looks at it again at its end.
-            Tester(wanted, confirmed, storage.settings.accountChecks, report).run(servers)
+            Tester(wanted, confirmed, storage.settings.accountChecks, storage.settings.firstProfileOnly, report).run(servers)
             list.cancel()
         }
     override suspend fun address(seconds: Int, attempts: Int) = PublicAddress.now(seconds, attempts)
@@ -127,6 +127,12 @@ data class Screen(
     /** The best servers are being checked with the user's account. */
     val checking: Boolean = false,
     val account: Confirmed.Account? = null,
+    /** With profile cycling: by address, which profiles work there. */
+    val seen: Map<String, List<Pair<String, Boolean?>>> = emptyMap(),
+    /** Netflix is asked to open the chosen profiles. */
+    val entering: Boolean = false,
+    /** Those that it did not open. */
+    val notOpened: List<String> = emptyList(),
     val problem: String = "",
     val connection: Connection? = null,
 )
@@ -160,6 +166,8 @@ class Controller(
     private var late = false // Servers were added while others were tested.
     private var soon: Job? = null
     private var tickedJob: Job? = null
+    private var entering = false
+    private var notOpened = emptyList<String>()
 
     private var connecting: Job? = null
     private var connection: Connection? = null
@@ -193,6 +201,7 @@ class Controller(
         val fresh = fresh()
         val here = inCountry()
         val byKey = servers.associateBy { it.key }
+        val choices = Judge.rank(here, fresh, wanted).take(if (testJob != null) CHOICES else MOST_CHOICES).map { it to fresh.getValue(it.key) }
         shown.value = Screen(
             settings = settings,
             loading = loading,
@@ -200,7 +209,7 @@ class Controller(
                 .map { (code, list) -> Country(code, list.maxOf { it.country }, list.size) }
                 .sortedWith(compareBy({ -it.servers }, { it.code })),
             here = here.size,
-            choices = Judge.rank(here, fresh, wanted).take(if (testJob != null) CHOICES else MOST_CHOICES).map { it to fresh.getValue(it.key) },
+            choices = choices,
             known = (listOf(settings.lastServer) + settings.favourites).distinct().mapNotNull { byKey[it] }
                 .take(KNOWN).map { it to (it.key in settings.favourites) },
             testing = testJob != null,
@@ -211,6 +220,10 @@ class Controller(
             attempted = here.any { it.key in attempted },
             checking = confirmed.checking,
             account = confirmed.account,
+            seen = (choices.map { it.second.address } + connection?.takeIf { it.verified }?.address?.ip.orEmpty()).distinct()
+                .associateWith(confirmed::seenBy).filterValues { it.isNotEmpty() },
+            entering = entering,
+            notOpened = notOpened,
             problem = problem,
             connection = connection,
         )
@@ -326,7 +339,37 @@ class Controller(
 
     fun shareChecks(on: Boolean) = change { it.copy(shareChecks = on) }
 
-    /** The user has signed in or out. */
+    fun stopAtFirstProfile(on: Boolean) = change { it.copy(firstProfileOnly = on) }
+
+    fun askOnConnect(on: Boolean) = change { it.copy(accountOnConnect = on) }
+
+    /** Check with these profiles from now on. Nothing happens if they are the same as before. */
+    fun useProfiles(chosen: List<String>, cycling: Boolean) {
+        val account = confirmed.usable ?: return
+        if (entering || chosen.isEmpty() || cycling == account.cycling && chosen.toSet() == account.asked.toSet()) return
+        entering = true
+        refresh()
+        scope.launch {
+            val (changed, missing) = try {
+                withContext(Dispatchers.IO) { confirmed.useProfiles(chosen, cycling) }
+            } finally {
+                entering = false
+            }
+            notOpened = missing
+            if (changed) accountChanged() else refresh()
+        }
+    }
+
+    /** The user has read which profiles could not be opened. */
+    fun noticedProfiles() {
+        notOpened = emptyList()
+        refresh()
+    }
+
+    /** False if Netflix did not say. */
+    suspend fun refreshProfiles(): Boolean = withContext(Dispatchers.IO) { confirmed.refreshProfiles() }.also { refresh() }
+
+    /** The user has signed in or out, or has chosen other profiles. */
     fun accountChanged() {
         refresh()
         if (confirmed.usable == null) return

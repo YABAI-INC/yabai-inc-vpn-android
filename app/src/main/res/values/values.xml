@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name" translatable="false">YABAI-INC VPN</string>
+    <string name="app_name" translatable="false">YABAI-NET VPN</string>
     <color name="window">#f5f6f8</color>
     <color name="notice">#965800</color>
     <style name="Theme" parent="android:Theme.Material.Light.NoActionBar">
