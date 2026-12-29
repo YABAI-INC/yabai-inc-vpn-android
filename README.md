@@ -63,7 +63,7 @@ With JDK 21 and the Android SDK:
 - `tools` makes the icon and the translations, and has an OpenVPN server for a test.
 
 Without a signing key of your own (`RELEASE_KEYSTORE`, `RELEASE_ALIAS`, `RELEASE_PASSWORD`), the app is signed with the
-key for trials, and cannot be published.
+key for trials, and cannot be published. On Windows, `tools/release.ps1` asks for the key's password and builds a signed app.
 
 [MIT License](LICENSE). The font is [Inter](https://rsms.me/inter/), under the SIL Open Font License. This is not a product
 of VPN Gate, OpenVPN or any streaming service.
