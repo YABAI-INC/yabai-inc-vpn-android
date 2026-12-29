@@ -58,7 +58,8 @@ class ControllerTest {
             val server = servers.first { it.ip == host }
             return if (server.hostname in silent) null else if (server.hostname in leaking) home else PublicAddress(server.ip, server.code)
         }
-        override suspend fun ask(services: List<Service>) = services.associate { it.key to Found(FULL, "JP") }
+        var netflix = Found(FULL, "JP") // Over the connection.
+        override suspend fun ask(services: List<Service>) = services.associate { it.key to if (it.key == "netflix") netflix else Found(FULL, "JP") }
         override suspend fun begin() = allowed
         override suspend fun dial(profile: Profile): Line {
             val name = servers.first { it.ip == profile.host }.hostname
@@ -288,6 +289,20 @@ class ControllerTest {
         controller.connectTo(servers[1])
         assertEquals(CONFIRMED, connected("two").connection!!.services["netflix"]!!.status)
         assertEquals(CONFIRMED, storage.results.getValue(servers[1].key).services["netflix"]!!.status)
+    }
+
+    @Test
+    fun `what the account saw still counts if Netflix does not answer after connecting`() = run {
+        started()
+        see("tested") { it.choices.size >= 3 && !it.testing }
+        netflix = Found(ERROR)
+        confirmed.learn("198.51.100.1", true)
+        controller.connectTo(servers[0])
+        assertEquals(Found(CONFIRMED, "JP"), connected("one").connection!!.services["netflix"])
+        controller.disconnect()
+        see("disconnected") { it.connection == null }
+        controller.connectTo(servers[1]) // Nobody has seen anything there.
+        assertEquals(ERROR, connected("two").connection!!.services["netflix"]!!.status)
     }
 
     @Test

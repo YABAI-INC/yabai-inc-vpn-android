@@ -5,6 +5,7 @@ import com.yabaiinc.vpn.engine.Profile
 import com.yabaiinc.vpn.engine.Refused
 import com.yabaiinc.vpn.engine.TunnelError
 import com.yabaiinc.vpn.finding.Confirmed
+import com.yabaiinc.vpn.finding.FULL
 import com.yabaiinc.vpn.finding.FULL_UP
 import com.yabaiinc.vpn.finding.Feed
 import com.yabaiinc.vpn.finding.FeedError
@@ -695,8 +696,10 @@ class Controller(
         connection = connection?.copy(checkingServices = true)
         refresh()
         var found = world.ask(asked)
-        found[Services.NETFLIX.key]?.let { netflix ->
-            val status = confirmed.overConnection(connection?.address?.ip.orEmpty(), netflix.status) {
+        found[Services.NETFLIX.key]?.let { answer ->
+            val address = connection?.address?.ip.orEmpty()
+            val netflix = if (answer.status == ERROR) beforeConnecting(server, address) ?: answer else answer
+            val status = confirmed.overConnection(address, netflix.status) {
                 connection?.run { this.server.key == server.key && phase == Phase.CONNECTED } == true
             }
             found = found + (Services.NETFLIX.key to netflix.copy(status = status))
@@ -709,6 +712,12 @@ class Controller(
             saveResults()
         }
         refresh()
+    }
+
+    /** That Netflix does not answer now takes nothing from what a member has seen at this [address]. */
+    private fun beforeConnecting(server: Server, address: String): Found? {
+        val region = storage.results[server.key]?.takeIf { it.address == address }?.services?.get(Services.NETFLIX.key)?.region.orEmpty()
+        return if (region.isEmpty() || confirmed.look(address) == null) null else Found(FULL, region)
     }
 
     private fun now() = System.nanoTime() / 1_000_000
