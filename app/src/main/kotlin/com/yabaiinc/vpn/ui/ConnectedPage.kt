@@ -64,7 +64,7 @@ fun ConnectedPage(app: App, screen: Screen, now: Connection, globe: GlobeState, 
             }
             if (connected) Text(usage(now.since, app.phone.traffic), color = c.muted, style = Type.small)
             if (now.services.isNotEmpty()) Verdicts(now.services, now.country, table = true, Modifier.padding(top = 14.dp), screen.seen[now.address?.ip].orEmpty())
-            if (now.verified && !now.checkingServices && Services.NETFLIX.key in now.services) ProfileButton(app.controller, screen, Modifier.padding(top = 8.dp))
+            if (now.verified && !now.checkingServices && Services.NETFLIX.key in now.services && screen.settings.useAccount) ProfileButton(app.controller, screen, Modifier.padding(top = 8.dp))
             val sites = if (now.problem) emptyList() else Services.ALL.values.filter { Services.works(it, now.services[it.key], now.country) }.take(OPEN)
             if (sites.isNotEmpty()) FlowRow(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) {
                 for (service in sites) Push(tr("Open {name}", "name" to service.name), Kind.PLAIN) {

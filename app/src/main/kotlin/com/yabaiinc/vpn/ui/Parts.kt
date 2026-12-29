@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.yabaiinc.vpn.finding.BLOCKED
 import com.yabaiinc.vpn.finding.CONFIRMED
@@ -139,6 +141,24 @@ fun Tick(text: String, on: Boolean, enabled: Boolean = true, onChange: (Boolean)
                 lineTo(size.width * 0.43f, size.height * 0.70f)
                 lineTo(size.width * 0.76f, size.height * 0.32f)
             }, if (c === LIGHT) Color.White else NIGHT, style = Stroke(2.dp.toPx(), cap = StrokeCap.Square))
+        }
+        Text(text, style = Type.body, color = c.text)
+    }
+}
+
+/** Turns something on as a whole, while [Tick] is for one of its details. */
+@Composable
+fun Slider(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    val c = LocalColors.current
+    val back = if (c === LIGHT) c.strong else YELLOW
+    val knob = if (!on) c.muted else if (c === LIGHT) Color.White else NIGHT
+    Row(Modifier.clip(SQUARE).toggleable(on, role = Role.Switch, onValueChange = onChange).defaultMinSize(minHeight = 48.dp).padding(end = 4.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Canvas(Modifier.size(44.dp, 24.dp).clip(SQUARE).background(if (on) back else c.surface).border(1.dp, if (on) back else c.muted, SQUARE)) {
+            val gap = 5.dp.toPx()
+            val side = size.height - 2 * gap
+            val right = on == (layoutDirection == LayoutDirection.Ltr)
+            drawRect(knob, Offset(if (right) size.width - gap - side else gap, gap), Size(side, side))
         }
         Text(text, style = Type.body, color = c.text)
     }

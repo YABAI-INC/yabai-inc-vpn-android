@@ -285,6 +285,28 @@ class ConfirmedTest {
     }
 
     @Test
+    fun `the account can be turned off and stays signed in`() = runBlocking {
+        cycling("A", "B")
+        known.learn(here, false, "A")
+        known.learn(here, true, "B")
+        known.finish(share = false)
+        storage.settings = storage.settings.copy(useAccount = false, accountOnConnect = true)
+        assertNull(known.usable)
+        assertEquals(FULL, known.apply(here, FULL))
+        assertTrue(known.seenBy(here).isEmpty())
+        assertEquals(FULL, known.overConnection(here, FULL, { error("The account was used.") }) { true })
+        answer = """{"checks": [["netflix","198.51.100.8",0,5]]}"""
+        known.fetch()
+        assertEquals(ORIGINALS, known.apply("198.51.100.8", FULL)) // What others found still counts.
+        val again = Confirmed(storage, "") // After a restart.
+        storage.settings = storage.settings.copy(useAccount = true)
+        for (each in listOf(known, again)) {
+            assertEquals(listOf("Ann", "Bob"), each.usable!!.names)
+            assertEquals(CONFIRMED, each.apply(here, FULL))
+        }
+    }
+
+    @Test
     fun `an account saved by an earlier version still works`() {
         val old = """{"cookies":{"NetflixId":"v%3D3%26pg%3DA%26ch%3Dx","SecureNetflixId":"s"},"profile":"Ann","strict":5}"""
         folder.resolve("account").writeText(java.util.Base64.getEncoder().encodeToString(Turned.lock(old.toByteArray())))

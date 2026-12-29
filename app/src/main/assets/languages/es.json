@@ -91,6 +91,8 @@
   "Netflix did not show your profiles. Try again in a moment.": "Netflix no mostró tus perfiles. Inténtalo de nuevo en un momento.",
   "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix no abrió este perfil. Si está bloqueado con un PIN, elige otro o quita el bloqueo.",
   "Increase test accuracy": "Aumentar la precisión de las pruebas",
+  "Check servers with your Netflix account": "Comprobar los servidores con tu cuenta de Netflix",
+  "Turn this off to stop these checks. You stay signed in.": "Desactívalo para detener estas comprobaciones. La sesión sigue iniciada.",
   "Servers to check with your account (maximum)": "Servidores que comprobar con tu cuenta (máximo)",
   "Share the results with other users": "Compartir los resultados con otros usuarios",
   "Opening the profile…": "Abriendo el perfil…",

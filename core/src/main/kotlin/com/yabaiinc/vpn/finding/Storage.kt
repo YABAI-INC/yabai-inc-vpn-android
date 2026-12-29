@@ -49,6 +49,8 @@ data class Settings(
     val language: String = "",
     /** "light" or "dark". Empty: as the phone. */
     val theme: String = "",
+    /** Off: the account is left alone, and stays signed in. */
+    val useAccount: Boolean = true,
     /** Servers to check with the user's own account in each test. See [Confirmed]. */
     val accountChecks: Int = 5,
     /** Tell others which of them work. */

@@ -91,6 +91,8 @@
   "Netflix did not show your profiles. Try again in a moment.": "Netflix 没有显示您的用户档案。请稍后再试。",
   "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix 没有打开这个用户档案。如果它用 PIN 码锁定，请选择其他档案或解除锁定。",
   "Increase test accuracy": "提高测试准确度",
+  "Check servers with your Netflix account": "使用您的 Netflix 账户检查服务器",
+  "Turn this off to stop these checks. You stay signed in.": "关闭后将停止这些检查。您仍保持登录状态。",
   "Servers to check with your account (maximum)": "用您的账户检查的服务器数（最多）",
   "Share the results with other users": "与其他用户共享结果",
   "Opening the profile…": "正在打开用户档案…",

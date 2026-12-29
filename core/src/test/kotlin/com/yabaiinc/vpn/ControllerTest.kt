@@ -316,6 +316,20 @@ class ControllerTest {
     }
 
     @Test
+    fun `turning the account off keeps it, and turning it on tests again`() = run {
+        confirmed.signedIn(mapOf("NetflixId" to "pg%3DA", "SecureNetflixId" to "x"), "Ann")
+        started()
+        see("tested") { it.choices.size >= 3 && !it.testing }
+        controller.useAccount(false)
+        assertFalse(controller.screen.value.testing)
+        assertEquals("Ann", controller.screen.value.account?.profile)
+        assertEquals(null, confirmed.usable)
+        controller.useAccount(true)
+        see("tested again") { tests == 2 && !it.testing }
+        assertEquals("Ann", confirmed.usable?.profile)
+    }
+
+    @Test
     fun `another choice of profiles tests again, and the screen says which of them work`() = run {
         fun session(number: String) = mapOf("NetflixId" to "pg%3D$number", "SecureNetflixId" to "x")
         confirmed.signedIn(session("A"), "Ann", mapOf("A" to "Ann", "B" to "Bob"))

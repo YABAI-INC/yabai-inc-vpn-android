@@ -91,6 +91,8 @@
   "Netflix did not show your profiles. Try again in a moment.": "Netflix 프로필을 불러오지 못했습니다. 잠시 후 다시 시도하세요.",
   "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflix에서 이 프로필을 열지 못했습니다. PIN으로 잠겨 있다면 다른 프로필을 선택하거나 잠금을 해제하세요.",
   "Increase test accuracy": "테스트 정확도 높이기",
+  "Check servers with your Netflix account": "넷플릭스 계정으로 서버 확인",
+  "Turn this off to stop these checks. You stay signed in.": "끄면 이 확인을 하지 않습니다. 로그인은 유지됩니다.",
   "Servers to check with your account (maximum)": "내 계정으로 확인할 서버 수(최대)",
   "Share the results with other users": "결과를 다른 사용자와 공유",
   "Opening the profile…": "프로필을 여는 중…",

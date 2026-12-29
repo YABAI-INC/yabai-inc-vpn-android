@@ -216,16 +216,17 @@ private fun Results(screen: Screen, wanted: List<Service>, compact: Boolean, con
         val said = @Composable { modifier: Modifier ->
             Text(message, modifier.semantics { liveRegion = LiveRegionMode.Polite }, c.muted, style = Type.small, textAlign = if (compact) TextAlign.Start else TextAlign.Center)
         }
+        val usesNetflix = Services.NETFLIX in wanted && screen.settings.useAccount
         val again = @Composable {
             if (canTest) Push(tr(if (screen.testing) "Stop" else "Test again"), Kind.PLAIN) { if (screen.testing) controller.stopTest() else controller.testAgain() }
             else if (canLoad) Push(tr("Try again"), Kind.PLAIN, onClick = controller::load)
         }
         if (compact) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { said(Modifier.weight(1f)); again() }
         else { said(Modifier); again() }
-        if (screen.choices.isNotEmpty() && Services.NETFLIX in wanted && screen.account?.ended != false) {
+        if (screen.choices.isNotEmpty() && usesNetflix && screen.account?.ended != false) {
             Push(tr(if (screen.account == null) "Increase test accuracy" else "Sign in to Netflix again"), Kind.QUIET, onClick = accuracy)
         }
-        if (Services.NETFLIX in wanted) ProfileButton(controller, screen)
+        if (usesNetflix) ProfileButton(controller, screen)
         if (screen.limited && !screen.testing && screen.choices.take(AT_ONCE).any { (server, result) ->
                 Services.verdict(Services.NETFLIX, result.services[Services.NETFLIX.key], server.code) == UNSURE }) {
             Text(tr("The daily limit for checks with your account is used up, so new servers show a “?” for now. You can raise it in the settings."), color = c.muted, style = Type.small)

@@ -212,7 +212,7 @@ class Tester(
                 val answer = Services.verdict(Services.NETFLIX, result.services[NETFLIX], server.code)
                 val settled = known.settled(result.address)
                 if (settled && answer == CONFIRMED) sure++
-                if (sure >= WANTED || left <= 0) return
+                if (sure >= WANTED || left <= 0 || known.usable == null) return // The user may turn it off meanwhile.
                 if (answer != UNSURE && answer != CONFIRMED || settled) continue
                 if (tries-- == 0) return
                 known.checking = true

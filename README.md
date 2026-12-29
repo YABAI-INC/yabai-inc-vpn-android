@@ -32,6 +32,8 @@ up to 5 of the best servers with your account, one after another. You can choose
 phone until you sign out. Netflix's terms do not allow automated access and it may put an account on hold, so a low number
 is safer.
 
+To stop these checks for a while, turn off *Check servers with your Netflix account* in the settings. You stay signed in.
+
 Netflix refuses different servers to different profiles. The **Netflix profile** button changes the profile without signing in
 again. With **Profile cycling**, you tick several: if Netflix refuses one on a server, the app tries the next, and the server
 counts as working when one does. Tap the marks below a server to see which profiles work there. Each profile means more

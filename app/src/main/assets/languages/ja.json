@@ -91,6 +91,8 @@
   "Netflix did not show your profiles. Try again in a moment.": "Netflixのプロフィールを読み込めませんでした。少し待ってからもう一度お試しください。",
   "Netflix did not open this profile. If it is locked with a PIN, choose another one, or remove the lock.": "Netflixでこのプロフィールを開けませんでした。PINでロックされている場合は、別のプロフィールを選択するか、ロックを解除してください。",
   "Increase test accuracy": "テストの精度を上げる",
+  "Check servers with your Netflix account": "Netflixアカウントでサーバーを確認する",
+  "Turn this off to stop these checks. You stay signed in.": "オフにすると確認を行いません。ログインしたままになります。",
   "Servers to check with your account (maximum)": "アカウントで確認するサーバー数（最大）",
   "Share the results with other users": "結果をほかの利用者と共有する",
   "Opening the profile…": "プロフィールを開いています…",

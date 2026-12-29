@@ -79,8 +79,8 @@ class Confirmed(private val storage: Storage, /** Empty: no list. */ private val
     @Volatile var account: Account? = storage.account
         private set
 
-    /** One that can be used. */
-    val usable: Account? get() = account?.takeUnless { it.ended }
+    /** One that may be used now. The user can turn that off, and stays signed in. */
+    val usable: Account? get() = account?.takeUnless { it.ended || !storage.settings.useAccount }
 
     /** A test is using the account right now. */
     @Volatile var checking = false
@@ -97,7 +97,10 @@ class Confirmed(private val storage: Storage, /** Empty: no list. */ private val
     }
 
     private val main get() = account?.number.orEmpty()
-    private val asked get() = account?.asked ?: listOf("")
+
+    /** Turned off, only what others found counts. What the account saw is kept for later. */
+    private val counted get() = account?.takeIf { storage.settings.useAccount }
+    private val asked get() = counted?.asked ?: listOf("")
 
     fun signedIn(cookies: Map<String, String>, profile: String, profiles: Map<String, String> = emptyMap()) {
         own.clear() // It may be another account.
@@ -173,7 +176,7 @@ class Confirmed(private val storage: Storage, /** Empty: no list. */ private val
 
     /** With profile cycling: the name of each profile, and whether this address works with it. Empty if none was asked. */
     fun seenBy(address: String): List<Pair<String, Boolean?>> {
-        val account = account?.takeIf { it.cycling && address.isNotEmpty() } ?: return emptyList()
+        val account = counted?.takeIf { it.cycling && address.isNotEmpty() } ?: return emptyList()
         return each(address).map { (number, works) -> account.name(number) to works }.takeIf { seen -> seen.any { it.second != null } }.orEmpty()
     }
 

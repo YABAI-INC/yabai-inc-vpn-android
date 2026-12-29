@@ -37,7 +37,7 @@ import kotlinx.coroutines.launch
  * several to try in turn. Only there with an account that can be used.
  */
 @Composable
-fun ProfileButton(controller: Controller, screen: Screen, modifier: Modifier = Modifier) {
+fun ProfileButton(controller: Controller, screen: Screen, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val account = screen.account?.takeUnless { it.ended } ?: return
     var open by rememberSaveable { mutableStateOf(false) }
     val names = account.names
@@ -46,7 +46,7 @@ fun ProfileButton(controller: Controller, screen: Screen, modifier: Modifier = M
         account.cycling -> tr("Netflix profiles: {n} of {total}", "n" to names.size, "total" to maxOf(names.size, account.profiles.size))
         else -> tr("Netflix profile: {name}", "name" to names[0].let { if (it.length <= 18) it else it.take(17) + "…" })
     }
-    Push("$text ▾", Kind.PLAIN, modifier, !screen.entering, "$text: ${names.joinToString()}") { open = true }
+    Push("$text ▾", Kind.PLAIN, modifier, enabled && !screen.entering, "$text: ${names.joinToString()}") { open = true }
     if (open) ProfileList(controller, account) { open = false }
 }
 

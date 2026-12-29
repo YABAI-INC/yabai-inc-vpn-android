@@ -347,6 +347,12 @@ class Controller(
 
     fun lookForUpdates(on: Boolean) = change { it.copy(checkUpdates = on) }
 
+    /** Whether the account is used at all. */
+    fun useAccount(on: Boolean) {
+        change { it.copy(useAccount = on) }
+        accountChanged()
+    }
+
     fun askOnConnect(on: Boolean) = change { it.copy(accountOnConnect = on) }
 
     /** Check with these profiles from now on. Nothing happens if they are the same as before. */
