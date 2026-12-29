@@ -44,7 +44,6 @@ class MainActivity : ComponentActivity() {
         val settings = app.controller.screen.value.settings
         if (settings.noticeAccepted) app.controller.resumed()
         if (settings.noticeAccepted && settings.checkUpdates) app.updater.look()
-        app.updater.resumed()
     }
 
     override fun onStop() {

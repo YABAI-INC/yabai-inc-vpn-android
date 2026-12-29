@@ -18,8 +18,8 @@ English, Español, Français, Deutsch, Português (Brasil), 日本語, 한국어
 
 The gear opens the settings: language, light or dark, updates, and Netflix.
 
-When there is a new version, the main screen says so while you are not connected. **Update now** downloads it from GitHub,
-checks it and installs it over the old one; your settings stay. The first time, Android asks you to allow this.
+When there is a new version, the main screen says so while you are not connected, and links to its page on GitHub. Download
+the file there and open it to install it.
 
 ## Netflix
 

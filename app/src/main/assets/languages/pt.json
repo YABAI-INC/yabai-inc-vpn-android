@@ -76,10 +76,6 @@
   "In many countries": "Em muitos países",
   "Tell me when a new version is available": "Avisar quando houver uma nova versão",
   "Version {version} is available": "A versão {version} está disponível",
-  "Downloading version {version}…": "Baixando a versão {version}…",
-  "The update could not be downloaded. Try again later.": "Não foi possível baixar a atualização. Tente mais tarde.",
-  "The update could not be started.": "Não foi possível iniciar a atualização.",
-  "Update now": "Atualizar agora",
   "Close": "Fechar",
   "Connect again:": "Conectar de novo:",
   "Open {name}": "Abrir {name}",
@@ -129,7 +125,8 @@
   "Connection problems": "Problemas de conexão",
   "Same as the phone": "Igual ao telefone",
   "You sign in on Netflix's own page. The app does not read your password. It keeps the session on this phone, where other apps cannot read it, and you can sign out in the settings.": "Você entra na página da própria Netflix. O aplicativo não lê sua senha. Ele guarda a sessão neste telefone, onde outros aplicativos não podem lê-la, e você pode sair nas configurações.",
-  "The app closes while it updates. Open it again afterwards.": "O aplicativo fecha durante a atualização. Abra-o novamente depois.",
+  "Open the download page": "Abrir a página de download",
+  "Download the file for Android there and open it.": "Baixe ali o arquivo para Android e abra-o.",
   "The daily limit for checks with your account is used up, so new servers show a “?” for now. You can raise it in the settings.": "O limite diário de verificações com sua conta foi atingido, por isso novos servidores mostram um “?” por enquanto. Você pode aumentá-lo nas configurações."
  },
  "countries": {

@@ -1,5 +1,8 @@
 package com.yabaiinc.vpn.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.animateBounds
 import androidx.compose.animation.core.tween
@@ -16,9 +19,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -48,9 +51,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LookaheadScope
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -117,18 +120,16 @@ fun ChoosePage(app: App, screen: Screen, globe: GlobeState, ball: Modifier, high
 /** Only here and not while connected, as an update ends the connection. */
 @Composable
 private fun NewVersion(updater: Updater, modifier: Modifier) {
-    val state by updater.state.collectAsState()
-    val release = state.release ?: return
+    val release = updater.release.collectAsState().value ?: return
     val c = LocalColors.current
-    val version = "version" to release.version
+    val context = LocalContext.current
     // The gear is at the right of the title.
     Column(modifier.fillMaxWidth().padding(end = 40.dp).card().padding(16.dp, 12.dp), Arrangement.spacedBy(8.dp)) {
-        val progress = state.progress
-        Text(if (progress == null) tr("Version {version} is available", version) else tr("Downloading version {version}…", version),
-            Modifier.semantics { liveRegion = LiveRegionMode.Polite }, c.text, style = Type.strong)
-        Text(tr(state.problem.ifEmpty { "The app closes while it updates. Open it again afterwards." }), color = if (state.problem.isEmpty()) c.muted else c.bad, style = Type.small)
-        if (progress == null) Push(tr("Update now"), Kind.STRONG, onClick = updater::update)
-        else LinearProgressIndicator({ progress }, Modifier.fillMaxWidth(), c.progress, c.line, StrokeCap.Butt, 0.dp) {}
+        Text(tr("Version {version} is available", "version" to release.version), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, c.text, style = Type.strong)
+        Text(tr("Download the file for Android there and open it."), color = c.muted, style = Type.small)
+        Push(tr("Open the download page"), Kind.STRONG) {
+            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(release.page))) } catch (_: ActivityNotFoundException) { }
+        }
     }
 }
 

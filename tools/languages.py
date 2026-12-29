@@ -41,15 +41,18 @@ OWN = {
         "aplicativos não podem lê-la, e você pode sair nas configurações.",
         "您在 Netflix 自己的页面上登录。应用不会读取您的密码。登录状态保存在这部手机上，其他应用无法读取，您可以在设置中退出登录。",
         "您在 Netflix 自己的頁面上登入。應用程式不會讀取您的密碼。登入狀態儲存在這支手機上，其他應用程式無法讀取，您可以在設定中登出。"),
-    "The app closes while it updates. Open it again afterwards.": (
-        "Die App schließt sich während des Updates. Öffnen Sie sie danach wieder.",
-        "La aplicación se cierra mientras se actualiza. Ábrela de nuevo después.",
-        "L'application se ferme pendant la mise à jour. Rouvrez-la ensuite.",
-        "更新中はアプリが閉じます。終わったらもう一度開いてください。",
-        "업데이트하는 동안 앱이 닫힙니다. 끝나면 다시 열어 주세요.",
-        "O aplicativo fecha durante a atualização. Abra-o novamente depois.",
-        "更新时应用会关闭。完成后请重新打开。",
-        "更新時應用程式會關閉。完成後請重新開啟。"),
+    "Open the download page": (
+        "Download-Seite öffnen", "Abrir la página de descarga", "Ouvrir la page de téléchargement", "ダウンロードページを開く",
+        "다운로드 페이지 열기", "Abrir a página de download", "打开下载页面", "開啟下載頁面"),
+    "Download the file for Android there and open it.": (
+        "Laden Sie dort die Datei für Android herunter und öffnen Sie sie.",
+        "Descarga allí el archivo para Android y ábrelo.",
+        "Téléchargez-y le fichier pour Android et ouvrez-le.",
+        "そのページでAndroid用のファイルをダウンロードして開いてください。",
+        "그 페이지에서 Android용 파일을 다운로드해 여세요.",
+        "Baixe ali o arquivo para Android e abra-o.",
+        "请在该页面下载 Android 文件并打开。",
+        "請在該頁面下載 Android 檔案並開啟。"),
     "The daily limit for checks with your account is used up, so new servers show a “?” for now. You can raise it in the settings.": (
         "Das Tageslimit für Prüfungen mit Ihrem Konto ist erreicht, daher zeigen neue Server vorerst ein „?“. Sie können es in den Einstellungen erhöhen.",
         "Se ha agotado el límite diario de comprobaciones con tu cuenta, así que los servidores nuevos muestran un «?» por ahora. Puedes aumentarlo en los ajustes.",
