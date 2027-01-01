@@ -27,6 +27,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         app.followLanguage(this)
+        // Turning the phone also makes this anew, but is not opening the app. Android may have ended it meanwhile, though.
+        if (savedInstanceState == null || !app.opened) app.controller.opened()
+        app.opened = true
         setContent {
             val screen by app.controller.screen.collectAsState()
             val dark = when (screen.settings.theme) { "dark" -> true; "light" -> false; else -> isSystemInDarkTheme() }

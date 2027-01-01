@@ -25,6 +25,9 @@ class App : Application() {
     lateinit var updater: Updater
         private set
 
+    /** Whether the user has seen the app since it was started. */
+    var opened = false
+
     override fun onCreate() {
         super.onCreate()
         val storage = Storage(filesDir, KeystoreVault)

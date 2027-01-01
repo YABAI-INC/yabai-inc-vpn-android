@@ -95,6 +95,35 @@ class ControllerTest {
     }
 
     @Test
+    fun `opening the app forgets the country and tests nothing`() = run {
+        storage.settings = storage.settings.copy(country = "JP")
+        controller.start()
+        controller.opened()
+        see("listed") { it.countries.isNotEmpty() && !it.loading }
+        delay(100)
+        val screen = controller.screen.value
+        assertEquals("", screen.settings.country)
+        assertTrue(!screen.testing && screen.choices.isEmpty() && screen.connection == null)
+        assertEquals(0, tests)
+    }
+
+    @Test
+    fun `opening the app ends a test that had begun, but no connection`() = run {
+        wait = true
+        started()
+        see("testing") { it.testing }
+        controller.opened()
+        see("empty") { !it.testing && it.settings.country.isEmpty() }
+        wait = false
+        controller.connectTo(servers[0])
+        connected("one")
+        controller.chooseCountry("JP")
+        controller.opened()
+        assertEquals("JP", storage.settings.country)
+        assertEquals("one", controller.screen.value.connection?.server?.hostname)
+    }
+
+    @Test
     fun `choosing for the user connects to the best, and to the next if that one is full`() = run {
         refusing += "one"
         started()

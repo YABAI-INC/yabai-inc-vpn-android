@@ -268,6 +268,13 @@ class Controller(
         }
     }
 
+    /** The user opens the app, rather than coming back to it: nothing is chosen or tested before they say so. */
+    fun opened() {
+        if (connecting != null || choosing || settings.country.isEmpty()) return
+        abandonTest() // Of the country from the last time.
+        chooseCountry("")
+    }
+
     /** The user has come back to the app. */
     fun resumed() {
         if (loadedAt != 0L && now() - loadedAt > 30 * MINUTE) load()
